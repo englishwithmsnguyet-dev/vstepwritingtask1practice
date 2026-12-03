@@ -3892,15 +3892,16 @@ function getTopicSentencePracticeList(topic, level = 'B1') {
           const opt = group.options[chosenOptIdx];
           if (opt.b1_sentence) {
             copy.en = opt.b1_sentence;
-          }
-          if (opt.b1_sentence_vi) {
-            copy.vi = opt.b1_sentence_vi;
-          }
-          if (opt.action_en && opt.action_vi) {
-            copy.vocab_hints = [
-              { en: opt.action_en, vi: opt.action_vi },
-              ...(opt.reason_en && opt.reason_vi ? [{ en: opt.reason_en, vi: opt.reason_vi }] : [])
-            ];
+            if (opt.b1_sentence_vi) {
+              copy.vi = opt.b1_sentence_vi;
+            }
+            // Only replace vocab_hints when the sentence itself was replaced by an alternate Step 2 option
+            if (opt.action_en && opt.action_vi) {
+              copy.vocab_hints = [
+                { en: opt.action_en, vi: opt.action_vi },
+                ...(opt.reason_en && opt.reason_vi ? [{ en: opt.reason_en, vi: opt.reason_vi }] : [])
+              ];
+            }
           }
         }
       }
@@ -3916,227 +3917,342 @@ function getTopicSentencePracticeList(topic, level = 'B1') {
 // =========================================================================
 const LETTER_B1_VOCAB_BANK = [
   // Salutations & Openings
-  { en: 'thanks for your letter', vi: 'cảm ơn bức thư của bạn' },
-  { en: 'thank you for your email', vi: 'cảm ơn email của bạn' },
-  { en: 'hope you are doing well', vi: 'hy vọng bạn vẫn khỏe' },
-  { en: 'hope this letter finds you well', vi: 'hy vọng bạn nhận thư trong trạng thái khỏe mạnh' },
-  { en: 'i am writing to', vi: 'tôi viết thư này để' },
-  { en: "i'm writing to", vi: 'mình viết thư này để' },
-  { en: 'give you some advice', vi: 'đưa cho bạn một vài lời khuyên' },
-  { en: 'ask for some information', vi: 'hỏi thêm một số thông tin' },
-  { en: 'request some information', vi: 'yêu cầu cung cấp thông tin' },
-  { en: 'tell you about', vi: 'kể cho bạn nghe về' },
-  { en: 'apologize for', vi: 'xin lỗi vì' },
-  { en: 'complain about', vi: 'phàn nàn về' },
-  { en: 'apply for', vi: 'ứng tuyển vào vị trí' },
-  { en: 'share my feedback', vi: 'chia sẻ phản hồi của tôi' },
-  { en: 'express my dissatisfaction', vi: 'bày tỏ sự không hài lòng' },
-  { en: 'upcoming trip', vi: 'chuyến đi sắp tới' },
-  { en: 'recent stay', vi: 'kỳ lưu trú gần đây' },
-  // Connectors
-  { en: 'first of all', vi: 'trước hết' },
-  { en: 'to begin with', vi: 'đầu tiên' },
-  { en: 'firstly', vi: 'thứ nhất' },
-  { en: 'secondly', vi: 'thứ hai' },
-  { en: 'in addition', vi: 'thêm vào đó' },
-  { en: 'besides', vi: 'bên cạnh đó' },
-  { en: 'furthermore', vi: 'hơn nữa' },
-  { en: 'moreover', vi: 'hơn thế nữa' },
-  { en: 'finally', vi: 'cuối cùng' },
-  { en: 'however', vi: 'tuy nhiên' },
-  { en: 'therefore', vi: 'vì vậy' },
-  { en: 'for example', vi: 'ví dụ như' },
-  { en: 'because', vi: 'bởi vì' },
-  { en: 'although', vi: 'mặc dù' },
+  { en: 'Thanks for your letter', vi: 'cảm ơn bức thư của bạn', exact: true },
+  { en: 'Thank you for your email', vi: 'cảm ơn email của bạn', exact: true },
+  { en: 'Thank you for your letter', vi: 'cảm ơn bức thư của bạn', exact: true },
+  { en: 'It was great to hear from you', vi: 'thật vui khi nhận được tin từ bạn', exact: true },
+  { en: 'I hope you are doing well', vi: 'hy vọng bạn vẫn khỏe', exact: true },
+  { en: 'I hope this letter finds you well', vi: 'hy vọng bạn nhận thư trong trạng thái khỏe mạnh', exact: true },
+  { en: 'How are you doing', vi: 'bạn dạo này thế nào', exact: true },
+  { en: 'I am writing to', vi: 'tôi viết thư này để', exact: true },
+  { en: "I'm writing to", vi: 'mình viết thư này để', exact: true },
+  { en: 'give you some advice', vi: 'đưa cho bạn một vài lời khuyên', exact: true },
+  { en: 'ask for some information', vi: 'hỏi thêm một số thông tin', exact: true },
+  { en: 'request some information', vi: 'yêu cầu cung cấp thông tin', exact: true },
+  { en: 'tell you about', vi: 'kể cho bạn nghe về', exact: true },
+  { en: 'apologize for', vi: 'xin lỗi vì', exact: true },
+  { en: 'apologise for', vi: 'xin lỗi vì', exact: true },
+  { en: 'complain about', vi: 'phàn nàn về', exact: true },
+  { en: 'apply for', vi: 'ứng tuyển vào vị trí', exact: true },
+  { en: 'share my feedback', vi: 'chia sẻ phản hồi của tôi', exact: true },
+  { en: 'express my dissatisfaction', vi: 'bày tỏ sự không hài lòng', exact: true },
+  { en: 'upcoming trip', vi: 'chuyến đi sắp tới', exact: true },
+  { en: 'recent stay', vi: 'kỳ lưu trú gần đây', exact: true },
+  // Connectors & Sentence Frames (connector: true => must appear at sentence start or before comma)
+  { en: 'First of all', vi: 'trước hết', exact: true, connector: true },
+  { en: 'To begin with', vi: 'đầu tiên', exact: true, connector: true },
+  { en: 'Firstly', vi: 'thứ nhất', exact: true, connector: true },
+  { en: 'Secondly', vi: 'thứ hai', exact: true, connector: true },
+  { en: 'Thirdly', vi: 'thứ ba', exact: true, connector: true },
+  { en: 'Next', vi: 'tiếp theo', exact: true, connector: true },
+  { en: 'In addition', vi: 'thêm vào đó', exact: true, connector: true },
+  { en: 'Besides', vi: 'bên cạnh đó', exact: true, connector: true },
+  { en: 'Furthermore', vi: 'hơn nữa', exact: true, connector: true },
+  { en: 'Moreover', vi: 'hơn thế nữa', exact: true, connector: true },
+  { en: 'Finally', vi: 'cuối cùng', exact: true, connector: true },
+  { en: 'However', vi: 'tuy nhiên', exact: true, connector: true },
+  { en: 'Therefore', vi: 'vì vậy', exact: true, connector: true },
+  { en: 'For example', vi: 'ví dụ như', exact: true, connector: true },
+  { en: 'If I were you', vi: 'nếu tôi là bạn', exact: true },
+  { en: 'it would be a good idea to', vi: 'sẽ là một ý kiến hay nếu...', exact: true },
+  { en: 'it is a good idea to', vi: 'là một ý hay nếu...', exact: true },
+  { en: 'remember to', vi: 'nhớ làm gì đó', exact: true },
+  { en: "don't forget to", vi: 'đừng quên làm gì đó', exact: true },
+  { en: 'you should', vi: 'bạn nên...', exact: true },
+  { en: 'would like to', vi: 'muốn (lịch sự)', exact: true },
+  { en: 'could you please', vi: 'bạn/quý vị có thể vui lòng...', exact: true },
+  { en: 'could you tell me', vi: 'bạn có thể cho tôi biết...', exact: true },
+  { en: 'let me know if', vi: 'cho tôi biết nếu...', exact: true },
+  { en: 'if you have any questions', vi: 'nếu bạn có bất kỳ câu hỏi nào', exact: true },
+  { en: 'feel free to contact me', vi: 'đừng ngần ngại liên hệ với tôi', exact: true },
+  { en: 'I am interested in', vi: 'tôi rất quan tâm đến...', exact: true },
+  { en: 'I am sorry to hear', vi: 'tôi rất tiếc khi nghe tin', exact: true },
+  { en: 'I am very happy to', vi: 'tôi rất vui được...', exact: true },
+  { en: 'I hope my advice', vi: 'mình hy vọng những lời khuyên của mình', exact: true },
+  { en: 'I hope this helps', vi: 'mình hy vọng thông tin này sẽ hữu ích', exact: true },
   // Advice & Travel
-  { en: 'if i were you', vi: 'nếu tôi là bạn' },
-  { en: 'recommend', vi: 'giới thiệu / khuyên dùng' },
-  { en: 'suggest', vi: 'đề xuất / gợi ý' },
-  { en: 'stay at', vi: 'ở lại tại (khách sạn/nhà)' },
-  { en: 'city centre', vi: 'trung tâm thành phố' },
-  { en: 'city center', vi: 'trung tâm thành phố' },
-  { en: 'convenient', vi: 'thuận tiện' },
-  { en: 'affordable', vi: 'giá cả phải chăng' },
-  { en: 'reasonable price', vi: 'mức giá hợp lý' },
-  { en: 'public transport', vi: 'phương tiện công cộng' },
-  { en: 'local food', vi: 'ẩm thực địa phương' },
-  { en: 'street food', vi: 'đồ ăn đường phố' },
-  { en: 'famous attractions', vi: 'điểm tham quan nổi tiếng' },
-  { en: 'comfortable clothes', vi: 'quần áo thoải mái' },
-  { en: 'light clothes', vi: 'quần áo mỏng nhẹ' },
-  { en: 'weather', vi: 'thời tiết' },
-  { en: 'hot and humid', vi: 'nóng và ẩm' },
-  { en: 'umbrella', vi: 'cái ô / dù' },
-  { en: 'book in advance', vi: 'đặt trước' },
-  { en: 'save money', vi: 'tiết kiệm tiền' },
-  { en: 'save time', vi: 'tiết kiệm thời gian' },
-  { en: 'explore', vi: 'khám phá' },
-  { en: 'relax', vi: 'thư giãn' },
-  { en: 'delicious', vi: 'ngon miệng' },
-  { en: 'crowded', vi: 'đông đúc' },
-  { en: 'peaceful', vi: 'yên bình' },
+  { en: 'recommend', vi: 'giới thiệu / khuyên dùng', exact: true },
+  { en: 'suggest', vi: 'đề xuất / gợi ý', exact: true },
+  { en: 'city centre', vi: 'trung tâm thành phố', exact: true },
+  { en: 'city center', vi: 'trung tâm thành phố', exact: true },
+  { en: 'convenient', vi: 'thuận tiện', exact: true },
+  { en: 'affordable', vi: 'giá cả phải chăng', exact: true },
+  { en: 'reasonable price', vi: 'mức giá hợp lý', exact: true },
+  { en: 'public transport', vi: 'phương tiện công cộng', exact: true },
+  { en: 'local food', vi: 'ẩm thực địa phương', exact: true },
+  { en: 'street food', vi: 'đồ ăn đường phố', exact: true },
+  { en: 'famous attractions', vi: 'điểm tham quan nổi tiếng', exact: true },
+  { en: 'comfortable clothes', vi: 'quần áo thoải mái', exact: true },
+  { en: 'light clothes', vi: 'quần áo mỏng nhẹ', exact: true },
+  { en: 'hot and humid', vi: 'nóng và ẩm', exact: true },
+  { en: 'book in advance', vi: 'đặt trước', exact: true },
+  { en: 'save money', vi: 'tiết kiệm tiền', exact: true },
+  { en: 'save time', vi: 'tiết kiệm thời gian', exact: true },
+  { en: 'get around', vi: 'đi lại / di chuyển quanh nơi đó', exact: true },
   // Requests, Courses & Events
-  { en: 'course schedule', vi: 'lịch học của khóa học' },
-  { en: 'tuition fee', vi: 'học phí' },
-  { en: 'register for', vi: 'đăng ký tham gia' },
-  { en: 'sign up for', vi: 'đăng ký' },
-  { en: 'available', vi: 'có sẵn / còn trống' },
-  { en: 'discount', vi: 'giảm giá / ưu đãi' },
-  { en: 'included', vi: 'đã bao gồm' },
-  { en: 'materials', vi: 'tài liệu / nguyên liệu' },
-  { en: 'equipment', vi: 'trang thiết bị / dụng cụ' },
-  { en: 'beginner', vi: 'người mới bắt đầu' },
-  { en: 'certificate', vi: 'chứng chỉ' },
-  { en: 'more details', vi: 'thêm thông tin chi tiết' },
-  { en: 'let me know', vi: 'cho tôi biết' },
-  { en: 'provide', vi: 'cung cấp' },
-  { en: 'schedule', vi: 'lịch trình / thời khóa biểu' },
-  { en: 'location', vi: 'địa điểm' },
-  { en: 'event', vi: 'sự kiện' },
-  { en: 'attend', vi: 'tham dự' },
-  { en: 'organize', vi: 'tổ chức' },
+  { en: 'course schedule', vi: 'lịch học của khóa học', exact: true },
+  { en: 'tuition fee', vi: 'học phí', exact: true },
+  { en: 'tuition fees', vi: 'học phí', exact: true },
+  { en: 'register for', vi: 'đăng ký tham gia', exact: true },
+  { en: 'sign up for', vi: 'đăng ký', exact: true },
+  { en: 'discount', vi: 'giảm giá / ưu đãi', exact: true },
+  { en: 'certificate', vi: 'chứng chỉ', exact: true },
+  { en: 'more details', vi: 'thêm thông tin chi tiết', exact: true },
+  { en: 'more information', vi: 'thêm thông tin', exact: true },
   // Complaints, Apologies & Feedback
-  { en: 'disappointed', vi: 'thất vọng' },
-  { en: 'inconvenience', vi: 'sự bất tiện' },
-  { en: 'delay', vi: 'sự chậm trễ' },
-  { en: 'poor service', vi: 'dịch vụ kém chất lượng' },
-  { en: 'broken', vi: 'bị hỏng' },
-  { en: 'noisy', vi: 'ồn ào' },
-  { en: 'dirty', vi: 'bẩn / không sạch sẽ' },
-  { en: 'rude', vi: 'thô lỗ / bất lịch sự' },
-  { en: 'refund', vi: 'hoàn tiền' },
-  { en: 'replace', vi: 'đổi mới / thay thế' },
-  { en: 'repair', vi: 'sửa chữa' },
-  { en: 'solve the problem', vi: 'giải quyết vấn đề' },
-  { en: 'technical problem', vi: 'sự cố kỹ thuật' },
-  { en: 'sincerely apologize', vi: 'chân thành xin lỗi' },
-  { en: 'make sure', vi: 'đảm bảo rằng' },
-  { en: 'improve', vi: 'cải thiện' },
-  { en: 'compensation', vi: 'bồi thường / đền bù' },
-  { en: 'voucher', vi: 'phiếu ưu đãi' },
-  { en: 'friendly', vi: 'thân thiện' },
-  { en: 'helpful', vi: 'nhiệt tình giúp đỡ' },
-  { en: 'polite', vi: 'lịch sự' },
-  { en: 'staff', vi: 'đội ngũ nhân viên' },
-  { en: 'service', vi: 'dịch vụ' },
-  { en: 'quality', vi: 'chất lượng' },
+  { en: 'disappointed', vi: 'thất vọng', exact: true },
+  { en: 'inconvenience', vi: 'sự bất tiện', exact: true },
+  { en: 'poor service', vi: 'dịch vụ kém chất lượng', exact: true },
+  { en: 'refund', vi: 'hoàn tiền', exact: true },
+  { en: 'replace', vi: 'đổi mới / thay thế', exact: true },
+  { en: 'repair', vi: 'sửa chữa', exact: true },
+  { en: 'solve the problem', vi: 'giải quyết vấn đề', exact: true },
+  { en: 'technical problem', vi: 'sự cố kỹ thuật', exact: true },
+  { en: 'sincerely apologize', vi: 'chân thành xin lỗi', exact: true },
+  { en: 'make sure', vi: 'đảm bảo rằng', exact: true },
+  { en: 'compensation', vi: 'bồi thường / đền bù', exact: true },
+  { en: 'voucher', vi: 'phiếu ưu đãi', exact: true },
   // Application & Work / Study
-  { en: 'part-time job', vi: 'công việc bán thời gian' },
-  { en: 'position', vi: 'vị trí công việc' },
-  { en: 'work experience', vi: 'kinh nghiệm làm việc' },
-  { en: 'communication skills', vi: 'kỹ năng giao tiếp' },
-  { en: 'hard-working', vi: 'chăm chỉ' },
-  { en: 'responsible', vi: 'có trách nhiệm' },
-  { en: 'flexible', vi: 'linh hoạt' },
-  { en: 'interview', vi: 'buổi phỏng vấn' },
-  { en: 'experience', vi: 'kinh nghiệm / trải nghiệm' },
+  { en: 'part-time job', vi: 'công việc bán thời gian', exact: true },
+  { en: 'work experience', vi: 'kinh nghiệm làm việc', exact: true },
+  { en: 'communication skills', vi: 'kỹ năng giao tiếp', exact: true },
+  { en: 'hard-working', vi: 'chăm chỉ', exact: true },
+  { en: 'responsible', vi: 'có trách nhiệm', exact: true },
+  { en: 'interview', vi: 'buổi phỏng vấn', exact: true },
   // Closings & Sign-offs
-  { en: 'look forward to hearing from you', vi: 'mong sớm nhận được hồi âm từ bạn' },
-  { en: 'looking forward to hearing from you', vi: 'mong sớm nhận được hồi âm từ bạn' },
-  { en: 'i hope this helps', vi: 'mình hy vọng những thông tin này sẽ hữu ích' },
-  { en: 'please feel free to', vi: 'đừng ngần ngại...' },
-  { en: 'write back soon', vi: 'sớm viết thư lại nhé' },
-  { en: 'see you soon', vi: 'hẹn sớm gặp lại' },
-  { en: 'best wishes', vi: 'chúc mọi điều tốt đẹp (thư thân mật)' },
-  { en: 'best regards', vi: 'trân trọng (thư bán trang trọng/trang trọng)' },
-  { en: 'yours sincerely', vi: 'trân trọng (khi biết tên người nhận)' },
-  { en: 'yours faithfully', vi: 'trân trọng (khi mở đầu Dear Sir/Madam)' },
-  { en: 'dear sir/madam', vi: 'kính gửi Quý Ông/Bà (thư trang trọng)' },
-  { en: 'dear', vi: 'thân gửi / kính gửi' }
+  { en: 'look forward to hearing from you', vi: 'mong sớm nhận được hồi âm từ bạn', exact: true },
+  { en: 'looking forward to hearing from you', vi: 'mong sớm nhận được hồi âm từ bạn', exact: true },
+  { en: 'as soon as possible', vi: 'càng sớm càng tốt', exact: true },
+  { en: 'thank you in advance', vi: 'cảm ơn bạn trước', exact: true },
+  { en: 'thank you for your time', vi: 'cảm ơn vì đã dành thời gian', exact: true },
+  { en: 'thank you for your help', vi: 'cảm ơn sự giúp đỡ của bạn', exact: true },
+  { en: 'Write back soon', vi: 'sớm viết thư lại nhé', exact: true },
+  { en: 'See you soon', vi: 'hẹn sớm gặp lại', exact: true },
+  { en: 'Keep in touch', vi: 'giữ liên lạc nhé', exact: true },
+  { en: 'Take care', vi: 'giữ gìn sức khỏe nhé', exact: true },
+  { en: 'Best wishes', vi: 'chúc mọi điều tốt đẹp (thư thân mật)', exact: true },
+  { en: 'Best regards', vi: 'trân trọng (thư bán trang trọng/trang trọng)', exact: true },
+  { en: 'Yours sincerely', vi: 'trân trọng (khi biết tên người nhận)', exact: true },
+  { en: 'Yours faithfully', vi: 'trân trọng (khi mở đầu Dear Sir/Madam)', exact: true },
+  { en: 'Dear Sir/Madam', vi: 'kính gửi Quý Ông/Bà (thư trang trọng)', exact: true }
 ];
 
-function buildRichLetterVocabHints(item, topic) {
-  const results = [];
-  const seen = new Set();
+const LETTER_VOCAB_STOPWORDS = new Set([
+  'a', 'an', 'the', 'to', 'of', 'in', 'on', 'for', 'at', 'by', 'with', 'from', 'as', 'into', 'about',
+  'your', 'my', 'his', 'her', 'our', 'their', 'its', 'this', 'that', 'these', 'those',
+  'is', 'am', 'are', 'was', 'were', 'be', 'been', 'being', 'do', 'does', 'did',
+  'i', 'you', 'we', 'they', 'he', 'she', 'it', 'me', 'us', 'them', 'him',
+  'and', 'or', 'but', 'so', 'if', 'some', 'any', 'very', 'much', 'many', 'more', 'most',
+  'sb', 'sth', 'one', 'two', 'all', 'also', 'can', 'will', 'would', 'should', 'could', 'such'
+]);
 
-  const addHint = (en, vi, tag) => {
-    const cleanEn = String(en || '').trim();
-    const cleanVi = String(vi || '').trim();
-    if (!cleanEn) return;
-    const key = cleanEn.toLowerCase().replace(/[^a-z0-9\s'-]/g, '').replace(/\s+/g, ' ').trim();
-    if (!key || seen.has(key)) return;
-    seen.add(key);
-    results.push({ en: cleanEn, vi: cleanVi, tag: tag || 'Gợi ý' });
-  };
+function stemLetterWord(w) {
+  let s = String(w || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (s.length <= 3) return s;
+  if (s.endsWith('ies') && s.length > 4) return s.slice(0, -3) + 'y';
+  if (s.endsWith('ing') && s.length > 5) return s.slice(0, -3);
+  if (s.endsWith('ed') && s.length > 4) return s.slice(0, -2);
+  if (s.endsWith('es') && s.length > 4) return s.slice(0, -2);
+  if (s.endsWith('s') && !s.endsWith('ss') && s.length > 4) return s.slice(0, -1);
+  return s;
+}
 
-  // 1. Sentence-specific vocab_hints
-  if (Array.isArray(item.vocab_hints)) {
-    item.vocab_hints.forEach(vh => {
-      if (vh && vh.en) addHint(vh.en, vh.vi || '', 'Trọng tâm câu');
+function normalizeLetterTextForMatch(str) {
+  return String(str || '')
+    .replace(/[’‘`]/g, "'")
+    .replace(/[“”]/g, '"')
+    .toLowerCase()
+    .replace(/[^a-z0-9'\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getLetterContentWords(str) {
+  return normalizeLetterTextForMatch(str)
+    .split(/\s+/)
+    .filter(w => w.length >= 2 && !LETTER_VOCAB_STOPWORDS.has(w))
+    .map(stemLetterWord);
+}
+
+function letterPhraseMatchesSentence(phraseEn, normEn, enWords, enStems, exactOnly) {
+  const cleanEn = normalizeLetterTextForMatch(String(phraseEn || '').replace(/\(.*?\)/g, '').replace(/\/.*/g, ''));
+  if (!cleanEn) return false;
+
+  // 1. Exact whole-phrase match in the sentence
+  if ((' ' + normEn + ' ').includes(' ' + cleanEn + ' ')) return true;
+  if (exactOnly) return false;
+
+  // 2. For multi-word topic vocab phrases, ALL content words (excluding stopwords) must match the sentence
+  const rawWords = cleanEn.split(/\s+/).filter(Boolean);
+  const contentWords = rawWords.filter(w => w.length >= 2 && !LETTER_VOCAB_STOPWORDS.has(w));
+  if (contentWords.length === 0) return false;
+
+  if (contentWords.length >= 2) {
+    return contentWords.every(cw => {
+      const st = stemLetterWord(cw);
+      return enWords.includes(cw) || (st.length >= 3 && enStems.includes(st));
     });
   }
 
-  // 2. Sentence-specific hints array
+  // 3. Single content word (only if phrase has <= 2 words total)
+  const cw = contentWords[0];
+  if (cw.length < 4 || rawWords.length >= 3) return false;
+  const st = stemLetterWord(cw);
+  return enWords.includes(cw) || (st.length >= 4 && enStems.includes(st));
+}
+
+function buildRichLetterVocabHints(item, topic) {
+  const isSalutation = item.section === 'salutation' || item.id === 'salutation';
+  const isSignoff = item.section === 'signoff' || item.id === 'signoff';
+
+  // Clean dedicated hints for Salutation & Sign-off (never show Vietnamese tip sentences as English vocab)
+  if (isSalutation) {
+    const isFormal = (item.en || '').toLowerCase().includes('sir') || (item.en || '').toLowerCase().includes('mr') || (item.en || '').toLowerCase().includes('ms');
+    return isFormal
+      ? [
+          { en: 'Dear Sir/Madam,', vi: 'Kính gửi Quý Ông/Bà (khi không biết tên người nhận)', tag: 'Quy ước mở đầu' },
+          { en: 'Dear Mr. / Ms. + [Họ],', vi: 'Kính gửi Ông/Bà... (thư trang trọng có tên)', tag: 'Quy ước mở đầu' }
+        ]
+      : [
+          { en: 'Dear + [Tên],', vi: 'Thân gửi... (luôn kết thúc bằng dấu phẩy)', tag: 'Quy ước mở đầu' },
+          { en: 'Hi + [Tên],', vi: 'Chào... (thư thân mật gửi bạn bè)', tag: 'Quy ước mở đầu' }
+        ];
+  }
+
+  if (isSignoff) {
+    const isFormal = (item.en || '').toLowerCase().includes('yours') || (item.en || '').toLowerCase().includes('regards');
+    return isFormal
+      ? [
+          { en: 'Yours sincerely,', vi: 'Trân trọng (khi mở đầu có tên người nhận)', tag: 'Quy ước kết thư' },
+          { en: 'Yours faithfully,', vi: 'Trân trọng (khi mở đầu bằng Dear Sir/Madam)', tag: 'Quy ước kết thư' },
+          { en: 'Best regards,', vi: 'Trân trọng (thư lịch sự / trang trọng)', tag: 'Quy ước kết thư' }
+        ]
+      : [
+          { en: 'Best wishes,', vi: 'Chúc mọi điều tốt đẹp (thư thân mật, kèm dấu phẩy)', tag: 'Quy ước kết thư' },
+          { en: 'Warm wishes,', vi: 'Thân mến / Chúc bạn mọi điều tốt lành', tag: 'Quy ước kết thư' },
+          { en: 'All the best,', vi: 'Chúc mọi điều tốt đẹp nhất', tag: 'Quy ước kết thư' }
+        ];
+  }
+
+  const normEn = normalizeLetterTextForMatch(item.en || '');
+  const enWords = normEn.split(/\s+/).filter(Boolean);
+  const enStems = enWords.map(stemLetterWord);
+  const candidates = [];
+  const viDiacritics = /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i;
+
+  const pushCandidate = (en, vi, tag, priority) => {
+    const cleanEn = String(en || '').replace(/[’‘]/g, "'").trim();
+    const cleanVi = String(vi || '').trim();
+    if (!cleanEn || viDiacritics.test(cleanEn)) return;
+    candidates.push({ en: cleanEn, vi: cleanVi, tag: tag || 'Gợi ý', priority });
+  };
+
+  // Priority 1: Sentence-specific vocab_hints (explicitly authored for this exact sentence)
+  if (Array.isArray(item.vocab_hints)) {
+    item.vocab_hints.forEach(vh => {
+      if (vh && vh.en) pushCandidate(vh.en, vh.vi || '', 'Trọng tâm câu', 1);
+    });
+  }
+
+  // Priority 1b: Sentence-specific hints array (skip pure Vietnamese tip strings)
   if (Array.isArray(item.hints)) {
     item.hints.forEach(h => {
       if (typeof h === 'string' && h.trim()) {
         const mColon = h.match(/^([^:(–-]+?)\s*[:–-]\s*(.+)$/);
         const mParen = h.match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
-        if (mColon) {
-          addHint(mColon[1], mColon[2], 'Cụm từ gợi ý');
-        } else if (mParen) {
-          addHint(mParen[1], mParen[2], 'Cụm từ gợi ý');
-        } else {
-          addHint(h, '', 'Cụm từ gợi ý');
+        if (mColon && !viDiacritics.test(mColon[1])) {
+          pushCandidate(mColon[1], mColon[2], 'Trọng tâm câu', 1);
+        } else if (mParen && !viDiacritics.test(mParen[1])) {
+          pushCandidate(mParen[1], mParen[2], 'Trọng tâm câu', 1);
+        } else if (!viDiacritics.test(h)) {
+          pushCandidate(h, '', 'Trọng tâm câu', 1);
         }
       }
     });
   }
 
-  const enLower = String(item.en || '').toLowerCase();
-  const viLower = String(item.vi || '').toLowerCase();
-
-  // 3. Curated B1 Letter Vocab Bank matches found in target English sentence
-  LETTER_B1_VOCAB_BANK.forEach(entry => {
-    if (results.length >= 10) return;
-    const phrase = entry.en.toLowerCase();
-    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const rx = new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`, 'i');
-    if (rx.test(enLower)) {
-      addHint(entry.en, entry.vi, 'Cụm B1 thông dụng');
-    }
-  });
-
-  // 4. Topic-level vocabulary from topic.details.vocab
+  // Priority 2: Topic-level vocab ONLY when the ENTIRE phrase strictly appears in THIS sentence
   const topicVocab = (topic && topic.details && Array.isArray(topic.details.vocab)) ? topic.details.vocab : [];
-  // First pass: exact/stem match with this sentence
   topicVocab.forEach(v => {
-    if (results.length >= 10) return;
     const word = String(v.word || v.en || '').trim();
     const meaning = String(v.meaning || v.vi || '').trim();
     if (!word) return;
-    const wTokens = word.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4);
-    const matchesEn = wTokens.some(t => enLower.includes(t));
-    const matchesVi = meaning && meaning.length >= 4 && viLower.includes(meaning.toLowerCase().split(/[;,/(]/)[0].trim());
-    if (matchesEn || matchesVi) {
-      addHint(word, meaning, 'Từ vựng đề bài');
+    if (letterPhraseMatchesSentence(word, normEn, enWords, enStems, false)) {
+      pushCandidate(word, meaning, 'Từ vựng đề bài', 2);
     }
   });
 
-  // Second pass: if still fewer than 4 hints (non-salutation/signoff), supplement with useful topic vocab
-  const isShortPart = item.section === 'salutation' || item.section === 'signoff' || item.id === 'salutation' || item.id === 'signoff';
-  if (!isShortPart && results.length < 4) {
-    topicVocab.slice(0, 6).forEach(v => {
-      if (results.length >= 5) return;
-      const word = String(v.word || v.en || '').trim();
-      const meaning = String(v.meaning || v.vi || '').trim();
-      if (word) addHint(word, meaning, 'Từ vựng liên quan');
-    });
-  }
-
-  // Fallback for salutation / signoff if still empty
-  if (results.length === 0) {
-    if (item.section === 'salutation' || item.id === 'salutation') {
-      addHint('Dear + [Tên],', 'Thân gửi / Kính gửi (kết thúc bằng dấu phẩy)', 'Quy ước mở đầu');
-      addHint('Dear Sir/Madam,', 'Kính gửi Quý Ông/Bà (thư trang trọng)', 'Quy ước mở đầu');
-    } else if (item.section === 'signoff' || item.id === 'signoff') {
-      addHint('Best wishes,', 'Chúc mọi điều tốt đẹp (thư thân mật)', 'Quy ước kết thư');
-      addHint('Best regards,', 'Trân trọng (thư lịch sự / trang trọng)', 'Quy ước kết thư');
-      addHint('Yours sincerely,', 'Trân trọng (khi biết tên người nhận)', 'Quy ước kết thư');
+  // Priority 3: Curated B1 Letter Vocab Bank ONLY when the exact phrase appears in THIS sentence
+  const rawEnStr = String(item.en || '').replace(/[’‘]/g, "'");
+  LETTER_B1_VOCAB_BANK.forEach(entry => {
+    if (entry.connector) {
+      const esc = entry.en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const connRx = new RegExp(`(?:^|[.!?]\\s+)${esc}\\s*,`, 'i');
+      if (connRx.test(rawEnStr)) {
+        pushCandidate(entry.en, entry.vi, 'Từ nối câu', 3);
+      }
+      return;
     }
-  }
+    if (letterPhraseMatchesSentence(entry.en, normEn, enWords, enStems, Boolean(entry.exact))) {
+      pushCandidate(entry.en, entry.vi, 'Cụm B1 thông dụng', 3);
+    }
+  });
 
-  return results;
+  // Deduplicate: prefer higher-priority and longer phrases; drop substrings and >= 75% content-word overlaps
+  candidates.sort((a, b) => (a.priority - b.priority) || (b.en.length - a.en.length));
+
+  const unique = [];
+  const higherCoveredWords = new Set();
+  candidates.forEach(cand => {
+    const k = normalizeLetterTextForMatch(cand.en);
+    if (!k) return;
+    const candCw = getLetterContentWords(cand.en);
+    const isDup = unique.some(u => {
+      const uk = normalizeLetterTextForMatch(u.en);
+      if (uk === k) return true;
+      if ((' ' + uk + ' ').includes(' ' + k + ' ')) return true;
+      if (cand.priority > u.priority && (' ' + k + ' ').includes(' ' + uk + ' ')) return true;
+      return false;
+    });
+    if (isDup) return;
+
+    // For Priority 2/3 candidates, drop if >= 75% of their content words are ALREADY covered by higher-priority hints
+    if (cand.priority > 1 && candCw.length > 0) {
+      const covered = candCw.filter(w => higherCoveredWords.has(w)).length;
+      if (covered / candCw.length >= 0.75) return;
+    }
+
+    unique.push(cand);
+    candCw.forEach(w => higherCoveredWords.add(w));
+  });
+
+  // Sort strictly LEFT-TO-RIGHT by position in the English sentence
+  const getSentencePos = (phrase) => {
+    const clean = normalizeLetterTextForMatch(String(phrase || '').replace(/\(.*?\)/g, '').replace(/\/.*/g, ''));
+    if (!clean) return 9999;
+    const exactIdx = (' ' + normEn + ' ').indexOf(' ' + clean + ' ');
+    if (exactIdx !== -1) return exactIdx;
+    const contentWords = clean.split(/\s+/).filter(w => w.length >= 2 && !LETTER_VOCAB_STOPWORDS.has(w));
+    for (const cw of contentWords) {
+      const wIdx = (' ' + normEn + ' ').indexOf(' ' + cw + ' ');
+      if (wIdx !== -1) return wIdx;
+      const st = stemLetterWord(cw);
+      if (st.length >= 3) {
+        const stIdx = normEn.indexOf(st);
+        if (stIdx !== -1) return stIdx;
+      }
+    }
+    return 9999;
+  };
+
+  unique.sort((a, b) => {
+    const pa = getSentencePos(a.en);
+    const pb = getSentencePos(b.en);
+    if (pa !== pb) return pa - pb;
+    return a.priority - b.priority;
+  });
+
+  return unique.slice(0, 8);
 }
 
 function toggleLetterVocabDropdown(itemId) {
