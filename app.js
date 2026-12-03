@@ -4073,11 +4073,8 @@ function renderStep3Translation() {
     <div style="padding: 1rem 1.25rem; background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;">
       <div style="font-size: 0.92rem; color: var(--text-primary); line-height: 1.5;">
         <i class="fa-solid fa-circle-info" style="color: var(--accent-primary); margin-right: 0.35rem;"></i>
-        <strong>Quy trình 5 phần thư hoàn chỉnh:</strong> Lời chào mở đầu ➔ Mở thư ➔ Thân thư ➔ Kết thư ➔ Lời chào kết thúc. Hãy hoàn thành các câu rồi bấm <strong>"Ghép bài sang Bước 4"</strong> để hệ thống tự động chuyển toàn bộ bài viết hoàn chỉnh sang phòng viết bài!
+        <strong>Quy trình 5 phần thư hoàn chỉnh:</strong> Lời chào mở đầu ➔ Mở thư ➔ Thân thư ➔ Kết thư ➔ Lời chào kết thúc. Hãy hoàn thành luyện dịch từng câu rồi chuyển sang <strong>Bước 4</strong> để tự tay đánh hoàn chỉnh bức thư nhé!
       </div>
-      <button class="btn btn-primary" style="background: linear-gradient(135deg, #10b981, #059669); border-color: #059669; font-weight: 700; white-space: nowrap;" onclick="assembleSentencesToStep4()">
-        <i class="fa-solid fa-wand-magic-sparkles"></i> Ghép bài sang Bước 4 ›
-      </button>
     </div>
   `;
 
@@ -4085,102 +4082,22 @@ function renderStep3Translation() {
     <div class="trans-assemble-banner">
       <div>
         <div style="font-weight: 700; font-size: 1.05rem; color: var(--text-primary); margin-bottom: 0.25rem;">
-          <i class="fa-solid fa-rocket" style="color: var(--accent-primary);"></i> Sẵn sàng hoàn thiện bức thư của bạn?
+          <i class="fa-solid fa-pen-nib" style="color: var(--accent-primary);"></i> Sẵn sàng tự viết hoàn chỉnh bức thư của bạn?
         </div>
         <div style="font-size: 0.88rem; color: var(--text-secondary);">
-          Hệ thống sẽ tự động ghép đầy đủ 5 phần thư (Lời chào, Mở thư, Thân thư, Kết thư, Lời chào kết thúc) thành bức thư hoàn chỉnh và đưa sang phòng viết bài thi Bước 4.
+          Sau khi luyện dịch xong các câu ở Bước 3, hãy chuyển sang Bước 4 để tự tay đánh đầy đủ 5 phần thư (Lời chào, Mở thư, Thân thư, Kết thư, Lời chào kết thúc) giúp ghi nhớ sâu hơn!
         </div>
       </div>
       <div style="display: flex; gap: 0.6rem; flex-shrink: 0; flex-wrap: wrap;">
         <button class="btn btn-secondary" onclick="clearTransAnswers()"><i class="fa-solid fa-trash"></i> Xóa làm lại</button>
-        <button class="btn btn-primary" style="padding: 0.65rem 1.35rem; font-weight: 700; background: linear-gradient(135deg, #10b981, #059669); border-color: #059669;" onclick="assembleSentencesToStep4()">
-          <i class="fa-solid fa-paper-plane"></i> Ghép bài & Sang Bước 4 ›
+        <button class="btn btn-primary" style="padding: 0.65rem 1.35rem; font-weight: 700;" onclick="switchStep(4)">
+          <i class="fa-solid fa-keyboard"></i> Sang Bước 4 tự viết bài ›
         </button>
       </div>
     </div>
   `;
 
   container.innerHTML = progressHeaderHtml + bannerIntroHtml + cardsHtml + bannerBottomHtml;
-}
-
-function assembleSentencesToStep4() {
-  const topic = state.currentTopic;
-  if (!topic) return;
-
-  const list = getTopicSentencePracticeList(topic, state.transLevel);
-  if (!list || list.length === 0) {
-    showToast('Chưa có danh sách câu để ghép bài', 'warning');
-    return;
-  }
-
-  const storageKey = `letter_trans_${topic.id}_${state.transLevel}`;
-  let savedAnswers = {};
-  try {
-    savedAnswers = JSON.parse(localStorage.getItem(storageKey)) || {};
-  } catch (e) {}
-
-  let uncompletedCount = 0;
-  const itemTexts = {};
-
-  list.forEach(item => {
-    const inputEl = document.getElementById(`trans-input-${item.id}`);
-    const currentVal = inputEl ? inputEl.value.trim() : (savedAnswers[item.id] || '').trim();
-    if (currentVal) {
-      itemTexts[item.id] = currentVal;
-    } else {
-      uncompletedCount++;
-      itemTexts[item.id] = item.en; // fallback to standard model sentence
-    }
-  });
-
-  // Assemble into standard letter layout:
-  // Salutation (own paragraph)
-  // Opening (own paragraph)
-  // Body (grouped sentences)
-  // Closing (own paragraph)
-  // Sign-off (own paragraph)
-  const salutationText = itemTexts['salutation'] || '';
-  const signoffText = itemTexts['signoff'] || '';
-
-  const middleItems = list.filter(it => it.id !== 'salutation' && it.id !== 'signoff');
-  const openingItem = middleItems.find(it => it.section === 'opening');
-  const closingItem = middleItems.find(it => it.section === 'closing');
-  const bodyItems = middleItems.filter(it => it.section === 'body');
-
-  const openingText = openingItem ? (itemTexts[openingItem.id] || '') : '';
-  const closingText = closingItem ? (itemTexts[closingItem.id] || '') : '';
-  const bodyText = bodyItems.map(it => itemTexts[it.id]).filter(Boolean).join(' ');
-
-  const letterBlocks = [];
-  if (salutationText) letterBlocks.push(salutationText);
-  if (openingText) letterBlocks.push(openingText);
-  if (bodyText) letterBlocks.push(bodyText);
-  if (closingText) letterBlocks.push(closingText);
-  if (signoffText) letterBlocks.push(signoffText);
-
-  const fullLetter = letterBlocks.join('\n\n');
-
-  // Insert into Step 4 textarea
-  const textarea = document.getElementById('letter-textarea');
-  if (textarea) {
-    textarea.value = fullLetter;
-  }
-
-  // Auto save draft for step 4
-  try {
-    const draftKey = `letter_draft_${topic.id}`;
-    localStorage.setItem(draftKey, fullLetter);
-  } catch (e) {}
-
-  // Switch to Step 4
-  switchStep(4);
-  playSuccessChime();
-
-  if (uncompletedCount > 0) {
-    showToast(`✨ Đã ghép ${list.length - uncompletedCount}/${list.length} câu bạn đã dịch (${uncompletedCount} câu chưa làm đã được tự động điền câu chuẩn) sang Bước 4!`, 'info');
-  } else {
-    showToast(`🎉 Tuyệt vời! Toàn bộ 5 phần bài viết từ các câu dịch của bạn đã được ghép hoàn chỉnh sang Bước 4!`, 'success');
-  }
 }
 
 function saveTransInput(topicId, level, itemId, value) {
@@ -6383,7 +6300,7 @@ function evaluateVstepLetter(text, topic) {
   // -------------------------------------------------------------------------
   const avg = (tfBand + orBand + voBand + grBand) / 4;
   const finalScore = Math.round(avg * 2) / 2;
-  const writingContribution = (finalScore * 0.3).toFixed(2);
+  const writingContribution = (finalScore / 3).toFixed(2);
 
   let level = 'Bậc 3 (B1)';
   let levelTitle = `Band ${finalScore.toFixed(1)} - Đạt chuẩn B1 (Bậc 3 VSTEP)`;
@@ -6509,10 +6426,10 @@ function renderEvaluationView(evalResult, userText) {
   const weightScoreEl = document.getElementById('weight-task1-score');
   const weightProgressEl = document.getElementById('vstep-progress-fill');
   if (weightScoreEl) {
-    weightScoreEl.textContent = `${evalResult.writingContribution} / 3.00 điểm`;
+    weightScoreEl.textContent = `${evalResult.writingContribution} / 3.33 điểm`;
   }
   if (weightProgressEl) {
-    const pct = Math.min(100, Math.max(0, (parseFloat(evalResult.writingContribution) / 3.0) * 100));
+    const pct = Math.min(100, Math.max(0, (parseFloat(evalResult.writingContribution) / 3.33) * 100));
     weightProgressEl.style.width = `${pct.toFixed(1)}%`;
   }
 
@@ -6680,6 +6597,10 @@ function renderEvaluationView(evalResult, userText) {
     `;
 
     listEl.innerHTML = tabNavHtml + sentencesContentHtml + rubricContentHtml + modelContentHtml;
+    if (window.VstepAIGrader) {
+      const _p = (state && state.currentTopic && state.currentTopic.prompt) ? state.currentTopic.prompt : '';
+      window.VstepAIGrader.mountSingle(listEl, { taskType: 'task1', targetLevel: 'B1', prompt: _p, essay: userText });
+    }
   }
 }
 
