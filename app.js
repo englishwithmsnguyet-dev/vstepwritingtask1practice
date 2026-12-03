@@ -795,6 +795,12 @@ function updateStudentDisplay() {
     nameEl.textContent = state.studentProfile.name || 'Chưa đăng nhập';
     classEl.textContent = state.studentProfile.class ? `Lớp: ${state.studentProfile.class}` : 'Lớp: --';
   }
+  const _nm = String((state.studentProfile && state.studentProfile.name) || '').trim().toUpperCase();
+  const _cl = String((state.studentProfile && state.studentProfile.class) || '').trim().toUpperCase();
+  const _isTeacher = (_nm === 'PTMN' || _cl === 'GV');
+  if (window.LetterStudentManager) {
+    window.LetterStudentManager.setTeacherMode(_isTeacher);
+  }
 }
 
 function openStudentModal() {
@@ -3441,6 +3447,7 @@ function renderStep2Ideas() {
     ? details.suggested_ideas
     : smartGenerateFallbackIdeas(topic);
 
+  state.ideasLevel = 'B1';
   if (!state.selectedIdeas) state.selectedIdeas = {};
   if (!state.selectedIdeas[topicId]) state.selectedIdeas[topicId] = {};
   ideas.forEach((group) => {
@@ -3450,154 +3457,109 @@ function renderStep2Ideas() {
   });
   const selectedMap = state.selectedIdeas[topicId] || {};
   const selectedCount = Object.keys(selectedMap).length;
-  const categoryId = getActiveCategoryId();
-  const isB2 = state.ideasLevel === 'B2';
 
   container.innerHTML = `
-    <!-- Header Banner with B1 & B2 Level Switcher -->
-    <div class="reading-section-card card-theme-ideas" style="margin-bottom: 1.25rem; padding: 1.1rem 1.4rem;">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-        <h3 style="margin: 0; border: none; padding: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.18rem; font-weight: 800;">
-          <i class="fa-solid fa-lightbulb"></i> Ý TƯỞNG GỢI Ý ${isB2 ? '<span style="color: #e11d48; font-size: 0.95rem;">(B2 NÂNG CAO)</span>' : '<span style="color: #10b981; font-size: 0.95rem;">(B1 CHUẨN)</span>'}
-        </h3>
-        <div class="level-pills" style="margin: 0; display: flex; gap: 0.4rem;">
-          <button class="level-pill ${!isB2 ? 'active' : ''}" onclick="switchStep2IdeasLevel('B1')" style="font-size: 0.85rem; padding: 0.35rem 0.9rem; cursor: pointer;">
-            <i class="fa-solid fa-graduation-cap"></i> 📘 GỢI Ý B1 CHUẨN
-          </button>
-          <button class="level-pill ${isB2 ? 'active' : ''}" onclick="switchStep2IdeasLevel('B2')" style="font-size: 0.85rem; padding: 0.35rem 0.9rem; cursor: pointer;">
-            <i class="fa-solid fa-fire"></i> 📕 GỢI Ý B2 NÂNG CAO
-          </button>
-        </div>
+    <!-- Clean Header Card -->
+    <div class="ideas-header-clean">
+      <div class="ideas-header-left">
+        <div class="ideas-header-kicker">BƯỚC 02 • LẬP DÀN Ý B1</div>
+        <h3><i class="fa-solid fa-lightbulb" style="color: #f59e0b;"></i> Ý TƯỞNG GỢI Ý THEO TỪNG YÊU CẦU ĐỀ</h3>
+        <p>Mỗi mục dưới đây tương ứng với <strong>1 yêu cầu trọng tâm trong đề bài</strong>. Bấm chọn <strong>1 phương án</strong> bạn muốn triển khai — hệ thống sẽ tự động đưa ý bạn chọn sang <strong>Bước 03 (Tập diễn đạt)</strong> để luyện dịch.</p>
+      </div>
+      <div class="ideas-header-counter">
+        <span class="ideas-counter-num">${selectedCount}/${ideas.length}</span>
+        <span class="ideas-counter-label">Yêu cầu đã chọn</span>
       </div>
     </div>
 
-    <!-- Ideas List Grouped By Requirement -->
-    ${ideas.length > 0 ? ideas.map((group, gIdx) => {
-      const chosenOptIdx = selectedMap[group.id];
-      const groupTitleEn = group.title_en || group.requirement_title || group.category_title || `Requirement ${gIdx + 1}`;
-      const groupTitleVi = group.title_vi || group.category_vi || group.description || "";
-      const groupColors = ['#4f46e5', '#0284c7', '#059669', '#d97706', '#e11d48'];
-      const cardThemeClasses = ['card-theme-prompt', 'card-theme-analysis', 'card-theme-vocab', 'card-theme-ideas', 'card-theme-rose'];
-      const currentThemeClass = cardThemeClasses[gIdx % cardThemeClasses.length];
-      const currentColor = groupColors[gIdx % groupColors.length];
+    <!-- Clean Grouped Requirement Cards -->
+    <div class="ideas-groups-stack">
+      ${ideas.length > 0 ? ideas.map((group, gIdx) => {
+        const chosenOptIdx = selectedMap[group.id];
+        const groupTitleVi = group.title_vi || group.category_vi || group.description || '';
+        const groupTitleEn = group.title_en || group.requirement_title || group.category_title || `Requirement ${gIdx + 1}`;
+        const displayTitle = groupTitleVi
+          ? `${escapeHtml(groupTitleVi)} <span class="idea-req-en">(${escapeHtml(groupTitleEn)})</span>`
+          : escapeHtml(groupTitleEn);
 
-      return `
-        <div class="reading-section-card ${currentThemeClass}" style="margin-top: 1.25rem;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.95rem; border-bottom: 1px solid var(--panel-border); padding-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem;">
-            <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-              <i class="fa-solid ${group.icon || 'fa-check-circle'}" style="color: ${currentColor}; font-size: 1.2rem;"></i>
-              <h4 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: ${currentColor};">
-                ${escapeHtml(groupTitleEn)} 
-                ${groupTitleVi ? `<span style="font-size: 0.92rem; color: var(--text-muted); font-weight: normal;">(${escapeHtml(groupTitleVi)})</span>` : ''}
-              </h4>
-            </div>
-            ${chosenOptIdx !== undefined ? `
-              <span style="font-size: 0.8rem; color: #10b981; font-weight: 700; background: rgba(16, 185, 129, 0.12); padding: 0.25rem 0.75rem; border-radius: var(--radius-full);">
-                <i class="fa-solid fa-circle-check"></i> Đã chọn 1 ý
+        return `
+          <div class="idea-req-section">
+            <div class="idea-req-header">
+              <div class="idea-req-title-wrap">
+                <span class="idea-req-num">${gIdx + 1}</span>
+                <h4 class="idea-req-title">${displayTitle}</h4>
+              </div>
+              <span class="idea-req-status ${chosenOptIdx !== undefined ? 'is-done' : ''}">
+                ${chosenOptIdx !== undefined ? `<i class="fa-solid fa-circle-check"></i> Đã chọn Phương án ${chosenOptIdx + 1}` : 'Chưa chọn'}
               </span>
-            ` : ''}
-          </div>
+            </div>
 
-          <div style="display: flex; flex-direction: column; gap: 0.85rem;">
-            ${(group.options || []).map((opt, optIdx) => {
-              const isSelected = chosenOptIdx === optIdx;
-              const actEn = opt.action_en || opt.en_suggestion || opt.action || "";
-              const actVi = opt.action_vi || opt.action || "";
-              const rsnEn = opt.reason_en || opt.reason || "";
-              const rsnVi = opt.reason_vi || opt.reason || "";
-              const sentenceModel = isB2
-                ? buildFullB2Sentence(opt, groupTitleEn, categoryId, gIdx)
-                : buildFullB1Sentence(opt, groupTitleEn, categoryId, gIdx);
+            <div class="idea-options-list">
+              ${(group.options || []).map((opt, optIdx) => {
+                const isSelected = chosenOptIdx === optIdx;
+                const actEn = (opt.action_en || opt.en_suggestion || opt.problem_en || opt.action || '').trim();
+                const actVi = (opt.action_vi || opt.problem_vi || opt.action || '').trim();
+                const rsnEn = (opt.reason_en || opt.impact_en || opt.reason || '').trim();
+                const rsnVi = (opt.reason_vi || opt.impact_vi || opt.reason || '').trim();
 
-              return `
-                <div class="idea-card-selectable ${isSelected ? 'selected' : ''}" onclick="toggleSelectIdea('${group.id}', ${optIdx})">
-                  <div style="flex-grow: 1; line-height: 1.6;">
-                    <div style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                      <span>${escapeHtml(actEn)}</span>
-                      ${actVi && actVi !== actEn ? `<span style="font-size: 0.86rem; font-weight: normal; color: var(--text-muted);">(${escapeHtml(actVi)})</span>` : ''}
+                const mainTextVi = actVi || actEn;
+                const kwParts = [];
+                if (actEn && actEn !== actVi) kwParts.push(actEn);
+                if (rsnEn && rsnEn !== rsnVi) kwParts.push(rsnEn);
+
+                return `
+                  <div class="idea-option-clean ${isSelected ? 'selected' : ''}" onclick="toggleSelectIdea('${group.id}', ${optIdx})">
+                    <div class="idea-radio-dot">
+                      ${isSelected ? '<i class="fa-solid fa-check"></i>' : ''}
                     </div>
-                    ${rsnEn ? `
-                      <div style="font-size: 0.9rem; color: var(--accent-primary); margin-top: 0.25rem;">
-                        ➔ ${escapeHtml(rsnEn)} 
-                        ${rsnVi && rsnVi !== rsnEn ? `<span style="font-size: 0.84rem; color: var(--text-muted);">(${escapeHtml(rsnVi)})</span>` : ''}
+                    <div class="idea-option-body">
+                      <div class="idea-option-headline">
+                        <span class="idea-option-num">Phương án ${optIdx + 1}:</span>
+                        <span class="idea-option-vi">${escapeHtml(mainTextVi)}</span>
                       </div>
-                    ` : ''}
-
-                    <!-- Full Sentence Model Box According to Outline -->
-                    ${isB2 ? `
-                      <div class="idea-b2-sentence-pill">
-                        <span class="idea-b2-sentence-tag">
-                          <i class="fa-solid fa-fire"></i> Câu mẫu B2 (Theo dàn ý):
-                        </span>
-                        <span class="idea-b1-sentence-text">${escapeHtml(sentenceModel)}</span>
-                        <button class="btn-copy-b2-sentence" onclick="event.stopPropagation(); copyIdeaText('${escapeHtml(sentenceModel)}')" title="Sao chép câu B2 này vào bài viết">
-                          <i class="fa-solid fa-copy"></i> Sao chép câu
-                        </button>
-                      </div>
-                    ` : `
-                      <div class="idea-b1-sentence-pill">
-                        <span class="idea-b1-sentence-tag">
-                          <i class="fa-solid fa-graduation-cap"></i> Câu mẫu B1 (Theo dàn ý):
-                        </span>
-                        <span class="idea-b1-sentence-text">${escapeHtml(sentenceModel)}</span>
-                        <button class="btn-copy-b1-sentence" onclick="event.stopPropagation(); copyIdeaText('${escapeHtml(sentenceModel)}')" title="Sao chép câu B1 này vào bài viết">
-                          <i class="fa-solid fa-copy"></i> Sao chép câu
-                        </button>
-                      </div>
-                    `}
+                      ${rsnVi ? `
+                        <div class="idea-option-reason">
+                          <strong>↳ Lý do / Chi tiết:</strong> ${escapeHtml(rsnVi)}
+                        </div>
+                      ` : ''}
+                      ${kwParts.length > 0 ? `
+                        <div class="idea-option-keywords">
+                          <i class="fa-solid fa-key"></i>
+                          <span><strong>Cụm từ tiếng Anh:</strong> ${escapeHtml(kwParts.join(' • '))}</span>
+                        </div>
+                      ` : ''}
+                    </div>
                   </div>
-                  <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; align-self: flex-start; margin-top: 2px;">
-                    <span class="select-badge ${isSelected ? 'selected' : 'unselected'}">
-                      ${isSelected ? '<i class="fa-solid fa-check"></i> ĐÃ CHỌN' : '+ CHỌN Ý NÀY'}
-                    </span>
-                    <button class="btn btn-secondary" onclick="event.stopPropagation(); copyIdeaText('${escapeHtml(sentenceModel)}')" style="font-size: 0.75rem; padding: 0.35rem 0.65rem; white-space: nowrap;" title="Sao chép câu này">
-                      <i class="fa-solid fa-copy"></i>
-                    </button>
-                  </div>
-                </div>
-              `;
-            }).join('')}
+                `;
+              }).join('')}
+            </div>
           </div>
-        </div>
-      `;
-    }).join('') : `
-      <div class="empty-state">Đang cập nhật các ý tưởng gợi ý cho đề bài này...</div>
-    `}
+        `;
+      }).join('') : `
+        <div class="empty-state">Đang cập nhật các ý tưởng gợi ý cho đề bài này...</div>
+      `}
+    </div>
 
-    <!-- Selected Ideas Summary Box (Active if >= 1 idea selected) -->
+    <!-- Clean Summary of Selected Plan (Read-only overview, NO auto-copy to editor) -->
     ${selectedCount > 0 ? `
-      <div class="selected-ideas-panel">
-        <div class="selected-ideas-header">
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <i class="fa-solid fa-bullseye" style="color: var(--accent-primary); font-size: 1.2rem;"></i>
-            <strong style="color: var(--text-primary); font-size: 1rem;">
-              DÀN Ý CỦA BẠN (${selectedCount}/${ideas.length} Ý ĐÃ CHỌN - ${isB2 ? 'B2 NÂNG CAO' : 'B1 CHUẨN'})
-            </strong>
-          </div>
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button class="btn btn-secondary" onclick="copyAllSelectedIdeas()" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;">
-              <i class="fa-solid fa-copy"></i> Sao chép toàn bộ dàn ý
-            </button>
-            <button class="btn btn-primary" onclick="transferIdeasToEditor()" style="font-size: 0.85rem; padding: 0.35rem 0.9rem;">
-              <i class="fa-solid fa-bolt"></i> CHUYỂN DÀN Ý SANG VIẾT BÀI (BƯỚC 4) ›
-            </button>
-          </div>
+      <div class="ideas-summary-clean">
+        <div class="ideas-summary-head">
+          <i class="fa-solid fa-clipboard-check" style="color: #10b981;"></i>
+          <strong>TÓM TẮT DÀN Ý BẠN ĐÃ CHỌN (${selectedCount}/${ideas.length} YÊU CẦU)</strong>
         </div>
-        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+        <div class="ideas-summary-rows">
           ${ideas.map((group, gIdx) => {
             const chosenOptIdx = selectedMap[group.id];
             if (chosenOptIdx === undefined || !group.options || !group.options[chosenOptIdx]) return '';
             const opt = group.options[chosenOptIdx];
-            const gTitle = group.title_en || group.requirement_title || group.category_title || `Requirement ${gIdx + 1}`;
-            const sentenceModel = isB2
-              ? buildFullB2Sentence(opt, gTitle, categoryId, gIdx)
-              : buildFullB1Sentence(opt, gTitle, categoryId, gIdx);
+            const gLabel = group.title_vi || group.title_en || `Yêu cầu ${gIdx + 1}`;
+            const actVi = opt.action_vi || opt.action_en || opt.action || '';
+            const rsnVi = opt.reason_vi || opt.reason_en || '';
             return `
-              <div class="selected-idea-row">
-                <i class="fa-solid fa-circle-check" style="color: #10b981; margin-top: 3px;"></i>
+              <div class="ideas-summary-item">
+                <span class="ideas-summary-num">${gIdx + 1}</span>
                 <div>
-                  <strong style="color: var(--accent-primary);">${escapeHtml(gTitle)}:</strong> 
-                  <span style="color: var(--text-primary); font-weight: 500;">${escapeHtml(sentenceModel)}</span>
+                  <strong>${escapeHtml(gLabel)}:</strong> ${escapeHtml(actVi)}${rsnVi ? ` <span style="color: var(--text-secondary);">(${escapeHtml(rsnVi)})</span>` : ''}
                 </div>
               </div>
             `;
@@ -3607,12 +3569,12 @@ function renderStep2Ideas() {
     ` : ''}
 
     <!-- Navigation Buttons -->
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; gap: 0.75rem; flex-wrap: wrap;">
       <button class="btn btn-secondary" onclick="switchStep(1)">
-        ‹ BƯỚC 01: ĐỌC HIỂU ĐỀ
+        <i class="fa-solid fa-arrow-left"></i> Bước 01: Đọc hiểu đề
       </button>
-      <button class="btn btn-primary" style="padding: 0.75rem 2rem; font-size: 1rem;" onclick="switchStep(3)">
-        SANG BƯỚC 03: TẬP DIỄN ĐẠT Ý TƯỞNG ›
+      <button class="btn btn-primary" style="padding: 0.75rem 1.85rem; font-size: 0.96rem; font-weight: 700;" onclick="switchStep(3)">
+        Tiếp theo: Bước 03 – Tập diễn đạt ý tưởng <i class="fa-solid fa-arrow-right"></i>
       </button>
     </div>
   `;
@@ -3949,6 +3911,255 @@ function getTopicSentencePracticeList(topic, level = 'B1') {
   return [salutationItem, ...processedMiddle, signoffItem];
 }
 
+// =========================================================================
+// RICH B1 LETTER VOCABULARY BANK & COLLAPSIBLE DROPDOWN FOR STEP 3
+// =========================================================================
+const LETTER_B1_VOCAB_BANK = [
+  // Salutations & Openings
+  { en: 'thanks for your letter', vi: 'cảm ơn bức thư của bạn' },
+  { en: 'thank you for your email', vi: 'cảm ơn email của bạn' },
+  { en: 'hope you are doing well', vi: 'hy vọng bạn vẫn khỏe' },
+  { en: 'hope this letter finds you well', vi: 'hy vọng bạn nhận thư trong trạng thái khỏe mạnh' },
+  { en: 'i am writing to', vi: 'tôi viết thư này để' },
+  { en: "i'm writing to", vi: 'mình viết thư này để' },
+  { en: 'give you some advice', vi: 'đưa cho bạn một vài lời khuyên' },
+  { en: 'ask for some information', vi: 'hỏi thêm một số thông tin' },
+  { en: 'request some information', vi: 'yêu cầu cung cấp thông tin' },
+  { en: 'tell you about', vi: 'kể cho bạn nghe về' },
+  { en: 'apologize for', vi: 'xin lỗi vì' },
+  { en: 'complain about', vi: 'phàn nàn về' },
+  { en: 'apply for', vi: 'ứng tuyển vào vị trí' },
+  { en: 'share my feedback', vi: 'chia sẻ phản hồi của tôi' },
+  { en: 'express my dissatisfaction', vi: 'bày tỏ sự không hài lòng' },
+  { en: 'upcoming trip', vi: 'chuyến đi sắp tới' },
+  { en: 'recent stay', vi: 'kỳ lưu trú gần đây' },
+  // Connectors
+  { en: 'first of all', vi: 'trước hết' },
+  { en: 'to begin with', vi: 'đầu tiên' },
+  { en: 'firstly', vi: 'thứ nhất' },
+  { en: 'secondly', vi: 'thứ hai' },
+  { en: 'in addition', vi: 'thêm vào đó' },
+  { en: 'besides', vi: 'bên cạnh đó' },
+  { en: 'furthermore', vi: 'hơn nữa' },
+  { en: 'moreover', vi: 'hơn thế nữa' },
+  { en: 'finally', vi: 'cuối cùng' },
+  { en: 'however', vi: 'tuy nhiên' },
+  { en: 'therefore', vi: 'vì vậy' },
+  { en: 'for example', vi: 'ví dụ như' },
+  { en: 'because', vi: 'bởi vì' },
+  { en: 'although', vi: 'mặc dù' },
+  // Advice & Travel
+  { en: 'if i were you', vi: 'nếu tôi là bạn' },
+  { en: 'recommend', vi: 'giới thiệu / khuyên dùng' },
+  { en: 'suggest', vi: 'đề xuất / gợi ý' },
+  { en: 'stay at', vi: 'ở lại tại (khách sạn/nhà)' },
+  { en: 'city centre', vi: 'trung tâm thành phố' },
+  { en: 'city center', vi: 'trung tâm thành phố' },
+  { en: 'convenient', vi: 'thuận tiện' },
+  { en: 'affordable', vi: 'giá cả phải chăng' },
+  { en: 'reasonable price', vi: 'mức giá hợp lý' },
+  { en: 'public transport', vi: 'phương tiện công cộng' },
+  { en: 'local food', vi: 'ẩm thực địa phương' },
+  { en: 'street food', vi: 'đồ ăn đường phố' },
+  { en: 'famous attractions', vi: 'điểm tham quan nổi tiếng' },
+  { en: 'comfortable clothes', vi: 'quần áo thoải mái' },
+  { en: 'light clothes', vi: 'quần áo mỏng nhẹ' },
+  { en: 'weather', vi: 'thời tiết' },
+  { en: 'hot and humid', vi: 'nóng và ẩm' },
+  { en: 'umbrella', vi: 'cái ô / dù' },
+  { en: 'book in advance', vi: 'đặt trước' },
+  { en: 'save money', vi: 'tiết kiệm tiền' },
+  { en: 'save time', vi: 'tiết kiệm thời gian' },
+  { en: 'explore', vi: 'khám phá' },
+  { en: 'relax', vi: 'thư giãn' },
+  { en: 'delicious', vi: 'ngon miệng' },
+  { en: 'crowded', vi: 'đông đúc' },
+  { en: 'peaceful', vi: 'yên bình' },
+  // Requests, Courses & Events
+  { en: 'course schedule', vi: 'lịch học của khóa học' },
+  { en: 'tuition fee', vi: 'học phí' },
+  { en: 'register for', vi: 'đăng ký tham gia' },
+  { en: 'sign up for', vi: 'đăng ký' },
+  { en: 'available', vi: 'có sẵn / còn trống' },
+  { en: 'discount', vi: 'giảm giá / ưu đãi' },
+  { en: 'included', vi: 'đã bao gồm' },
+  { en: 'materials', vi: 'tài liệu / nguyên liệu' },
+  { en: 'equipment', vi: 'trang thiết bị / dụng cụ' },
+  { en: 'beginner', vi: 'người mới bắt đầu' },
+  { en: 'certificate', vi: 'chứng chỉ' },
+  { en: 'more details', vi: 'thêm thông tin chi tiết' },
+  { en: 'let me know', vi: 'cho tôi biết' },
+  { en: 'provide', vi: 'cung cấp' },
+  { en: 'schedule', vi: 'lịch trình / thời khóa biểu' },
+  { en: 'location', vi: 'địa điểm' },
+  { en: 'event', vi: 'sự kiện' },
+  { en: 'attend', vi: 'tham dự' },
+  { en: 'organize', vi: 'tổ chức' },
+  // Complaints, Apologies & Feedback
+  { en: 'disappointed', vi: 'thất vọng' },
+  { en: 'inconvenience', vi: 'sự bất tiện' },
+  { en: 'delay', vi: 'sự chậm trễ' },
+  { en: 'poor service', vi: 'dịch vụ kém chất lượng' },
+  { en: 'broken', vi: 'bị hỏng' },
+  { en: 'noisy', vi: 'ồn ào' },
+  { en: 'dirty', vi: 'bẩn / không sạch sẽ' },
+  { en: 'rude', vi: 'thô lỗ / bất lịch sự' },
+  { en: 'refund', vi: 'hoàn tiền' },
+  { en: 'replace', vi: 'đổi mới / thay thế' },
+  { en: 'repair', vi: 'sửa chữa' },
+  { en: 'solve the problem', vi: 'giải quyết vấn đề' },
+  { en: 'technical problem', vi: 'sự cố kỹ thuật' },
+  { en: 'sincerely apologize', vi: 'chân thành xin lỗi' },
+  { en: 'make sure', vi: 'đảm bảo rằng' },
+  { en: 'improve', vi: 'cải thiện' },
+  { en: 'compensation', vi: 'bồi thường / đền bù' },
+  { en: 'voucher', vi: 'phiếu ưu đãi' },
+  { en: 'friendly', vi: 'thân thiện' },
+  { en: 'helpful', vi: 'nhiệt tình giúp đỡ' },
+  { en: 'polite', vi: 'lịch sự' },
+  { en: 'staff', vi: 'đội ngũ nhân viên' },
+  { en: 'service', vi: 'dịch vụ' },
+  { en: 'quality', vi: 'chất lượng' },
+  // Application & Work / Study
+  { en: 'part-time job', vi: 'công việc bán thời gian' },
+  { en: 'position', vi: 'vị trí công việc' },
+  { en: 'work experience', vi: 'kinh nghiệm làm việc' },
+  { en: 'communication skills', vi: 'kỹ năng giao tiếp' },
+  { en: 'hard-working', vi: 'chăm chỉ' },
+  { en: 'responsible', vi: 'có trách nhiệm' },
+  { en: 'flexible', vi: 'linh hoạt' },
+  { en: 'interview', vi: 'buổi phỏng vấn' },
+  { en: 'experience', vi: 'kinh nghiệm / trải nghiệm' },
+  // Closings & Sign-offs
+  { en: 'look forward to hearing from you', vi: 'mong sớm nhận được hồi âm từ bạn' },
+  { en: 'looking forward to hearing from you', vi: 'mong sớm nhận được hồi âm từ bạn' },
+  { en: 'i hope this helps', vi: 'mình hy vọng những thông tin này sẽ hữu ích' },
+  { en: 'please feel free to', vi: 'đừng ngần ngại...' },
+  { en: 'write back soon', vi: 'sớm viết thư lại nhé' },
+  { en: 'see you soon', vi: 'hẹn sớm gặp lại' },
+  { en: 'best wishes', vi: 'chúc mọi điều tốt đẹp (thư thân mật)' },
+  { en: 'best regards', vi: 'trân trọng (thư bán trang trọng/trang trọng)' },
+  { en: 'yours sincerely', vi: 'trân trọng (khi biết tên người nhận)' },
+  { en: 'yours faithfully', vi: 'trân trọng (khi mở đầu Dear Sir/Madam)' },
+  { en: 'dear sir/madam', vi: 'kính gửi Quý Ông/Bà (thư trang trọng)' },
+  { en: 'dear', vi: 'thân gửi / kính gửi' }
+];
+
+function buildRichLetterVocabHints(item, topic) {
+  const results = [];
+  const seen = new Set();
+
+  const addHint = (en, vi, tag) => {
+    const cleanEn = String(en || '').trim();
+    const cleanVi = String(vi || '').trim();
+    if (!cleanEn) return;
+    const key = cleanEn.toLowerCase().replace(/[^a-z0-9\s'-]/g, '').replace(/\s+/g, ' ').trim();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    results.push({ en: cleanEn, vi: cleanVi, tag: tag || 'Gợi ý' });
+  };
+
+  // 1. Sentence-specific vocab_hints
+  if (Array.isArray(item.vocab_hints)) {
+    item.vocab_hints.forEach(vh => {
+      if (vh && vh.en) addHint(vh.en, vh.vi || '', 'Trọng tâm câu');
+    });
+  }
+
+  // 2. Sentence-specific hints array
+  if (Array.isArray(item.hints)) {
+    item.hints.forEach(h => {
+      if (typeof h === 'string' && h.trim()) {
+        const mColon = h.match(/^([^:(–-]+?)\s*[:–-]\s*(.+)$/);
+        const mParen = h.match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
+        if (mColon) {
+          addHint(mColon[1], mColon[2], 'Cụm từ gợi ý');
+        } else if (mParen) {
+          addHint(mParen[1], mParen[2], 'Cụm từ gợi ý');
+        } else {
+          addHint(h, '', 'Cụm từ gợi ý');
+        }
+      }
+    });
+  }
+
+  const enLower = String(item.en || '').toLowerCase();
+  const viLower = String(item.vi || '').toLowerCase();
+
+  // 3. Curated B1 Letter Vocab Bank matches found in target English sentence
+  LETTER_B1_VOCAB_BANK.forEach(entry => {
+    if (results.length >= 10) return;
+    const phrase = entry.en.toLowerCase();
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rx = new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`, 'i');
+    if (rx.test(enLower)) {
+      addHint(entry.en, entry.vi, 'Cụm B1 thông dụng');
+    }
+  });
+
+  // 4. Topic-level vocabulary from topic.details.vocab
+  const topicVocab = (topic && topic.details && Array.isArray(topic.details.vocab)) ? topic.details.vocab : [];
+  // First pass: exact/stem match with this sentence
+  topicVocab.forEach(v => {
+    if (results.length >= 10) return;
+    const word = String(v.word || v.en || '').trim();
+    const meaning = String(v.meaning || v.vi || '').trim();
+    if (!word) return;
+    const wTokens = word.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4);
+    const matchesEn = wTokens.some(t => enLower.includes(t));
+    const matchesVi = meaning && meaning.length >= 4 && viLower.includes(meaning.toLowerCase().split(/[;,/(]/)[0].trim());
+    if (matchesEn || matchesVi) {
+      addHint(word, meaning, 'Từ vựng đề bài');
+    }
+  });
+
+  // Second pass: if still fewer than 4 hints (non-salutation/signoff), supplement with useful topic vocab
+  const isShortPart = item.section === 'salutation' || item.section === 'signoff' || item.id === 'salutation' || item.id === 'signoff';
+  if (!isShortPart && results.length < 4) {
+    topicVocab.slice(0, 6).forEach(v => {
+      if (results.length >= 5) return;
+      const word = String(v.word || v.en || '').trim();
+      const meaning = String(v.meaning || v.vi || '').trim();
+      if (word) addHint(word, meaning, 'Từ vựng liên quan');
+    });
+  }
+
+  // Fallback for salutation / signoff if still empty
+  if (results.length === 0) {
+    if (item.section === 'salutation' || item.id === 'salutation') {
+      addHint('Dear + [Tên],', 'Thân gửi / Kính gửi (kết thúc bằng dấu phẩy)', 'Quy ước mở đầu');
+      addHint('Dear Sir/Madam,', 'Kính gửi Quý Ông/Bà (thư trang trọng)', 'Quy ước mở đầu');
+    } else if (item.section === 'signoff' || item.id === 'signoff') {
+      addHint('Best wishes,', 'Chúc mọi điều tốt đẹp (thư thân mật)', 'Quy ước kết thư');
+      addHint('Best regards,', 'Trân trọng (thư lịch sự / trang trọng)', 'Quy ước kết thư');
+      addHint('Yours sincerely,', 'Trân trọng (khi biết tên người nhận)', 'Quy ước kết thư');
+    }
+  }
+
+  return results;
+}
+
+function toggleLetterVocabDropdown(itemId) {
+  const panel = document.getElementById(`letter-vocab-panel-${itemId}`);
+  const btn = document.getElementById(`letter-vocab-btn-${itemId}`);
+  if (!panel || !btn) return;
+  const isOpen = panel.classList.toggle('open');
+  btn.classList.toggle('is-open', isOpen);
+  btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+
+function toggleTransFeedback(itemId) {
+  const ansBox = document.getElementById(`trans-ans-box-${itemId}`);
+  const toggleBtn = document.getElementById(`trans-toggle-fb-${itemId}`);
+  if (!ansBox) return;
+  const isActive = ansBox.classList.toggle('active');
+  if (toggleBtn) {
+    toggleBtn.innerHTML = isActive
+      ? '<i class="fa-solid fa-chevron-up"></i> Thu gọn nhận xét'
+      : '<i class="fa-solid fa-chevron-down"></i> Hiện lại nhận xét';
+  }
+}
+
 function renderStep3Translation() {
   const container = document.getElementById('ws-translation-list');
   const topic = state.currentTopic;
@@ -3959,7 +4170,7 @@ function renderStep3Translation() {
   if (list.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
-        Đề bài này hiện đang chuẩn bị bài tập diễn đạt cho cấp độ ${state.transLevel}. Bạn có thể chuyển sang cấp độ B1 hoặc sang Bước 4 để viết bài!
+        Đề bài này hiện đang chuẩn bị bài tập diễn đạt cho cấp độ B1. Bạn có thể chuyển sang Bước 4 để viết bài!
       </div>
     `;
     return;
@@ -3976,116 +4187,122 @@ function renderStep3Translation() {
   const progressPct = Math.min(100, Math.round((answeredCount / list.length) * 100));
 
   const progressHeaderHtml = `
-    <div class="trans-progress-header">
+    <div class="trans-progress-header trans-progress-clean">
       <div class="trans-progress-info">
-        <span style="font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem;">
+        <span style="font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem; font-size: 0.94rem;">
           <i class="fa-solid fa-bars-progress" style="color: var(--accent-primary);"></i>
-          Tiến độ tập diễn đạt: <strong>${answeredCount}/${list.length} phần hoàn thành</strong>
+          Tiến độ tập diễn đạt: <strong>${answeredCount}/${list.length} câu đã nhập</strong>
         </span>
-        <span style="font-size: 0.85rem; font-weight: 700; color: ${progressPct === 100 ? '#10b981' : 'var(--accent-primary)'}; background: rgba(99, 102, 241, 0.08); padding: 2px 10px; border-radius: var(--radius-full);">
+        <span class="trans-progress-pct ${progressPct === 100 ? 'is-complete' : ''}">
           ${progressPct}%
         </span>
       </div>
       <div class="trans-progress-bar-track">
         <div class="trans-progress-bar-fill" style="width: ${progressPct}%;"></div>
       </div>
+      <div class="trans-flow-note">
+        <i class="fa-solid fa-circle-info" style="color: var(--accent-primary);"></i>
+        <span><strong>5 phần thư chuẩn:</strong> Lời chào → Mở thư → Thân thư → Kết thư → Ký tên. Mở danh sách <em>Gợi ý từ vựng</em> khi cần, tự gõ câu tiếng Anh rồi bấm <strong>Kiểm tra & Nhận xét</strong>.</span>
+      </div>
     </div>
   `;
 
-  const badgeConfig = {
-    salutation: { badgeClass: 'badge-salutation', icon: 'fa-envelope-open-text' },
-    opening: { badgeClass: 'badge-opening', icon: 'fa-book-open' },
-    body: { badgeClass: 'badge-body', icon: 'fa-layer-group' },
-    closing: { badgeClass: 'badge-closing', icon: 'fa-paper-plane' },
-    signoff: { badgeClass: 'badge-signoff', icon: 'fa-signature' }
+  const sectionLabels = {
+    salutation: { label: 'Lời chào', icon: 'fa-envelope-open-text' },
+    opening: { label: 'Mở thư', icon: 'fa-book-open' },
+    body: { label: 'Thân thư', icon: 'fa-align-left' },
+    closing: { label: 'Kết thư', icon: 'fa-paper-plane' },
+    signoff: { label: 'Ký tên', icon: 'fa-signature' }
   };
 
   const cardsHtml = list.map((item, idx) => {
     const userVal = savedAnswers[item.id] || '';
-    const conf = badgeConfig[item.section] || { badgeClass: 'badge-body', icon: 'fa-pencil' };
+    const isAnswered = userVal.trim().length > 0;
+    const secConf = sectionLabels[item.section] || sectionLabels.body;
+    const partLabel = item.part_badge || item.part || secConf.label;
+    const cleanPartLabel = String(partLabel).replace(/\(Cấu trúc:.*?\)/gi, '').trim();
     const patternText = item.formula || (item.part && item.part.includes('Cấu trúc:') ? item.part.split('Cấu trúc:')[1].replace(/[()]/g, '').trim() : '');
+    const richHints = buildRichLetterVocabHints(item, topic);
 
     return `
-      <div class="translation-card card-${item.section || 'body'}" id="trans-card-${item.id}">
-        <div class="trans-card-header">
-          <div style="display: flex; align-items: center; gap: 0.6rem;">
-            <span class="trans-part-badge ${conf.badgeClass}">
-              <i class="fa-solid ${conf.icon}"></i> ${escapeHtml(item.part_badge || item.part || `Phần ${idx + 1}`)}
+      <div class="trans-card-clean ${isAnswered ? 'is-answered' : ''}" id="trans-card-${item.id}">
+        <div class="trans-card-clean-head">
+          <div class="trans-card-clean-left">
+            <span class="trans-step-num">Câu ${idx + 1}/${list.length}</span>
+            <span class="trans-section-pill">
+              <i class="fa-solid ${secConf.icon}"></i> ${escapeHtml(cleanPartLabel)}
             </span>
           </div>
-          <span class="category-tag" style="background: rgba(99, 102, 241, 0.1); font-weight: 700;">${state.transLevel} Level</span>
+          <span class="trans-status-chip ${isAnswered ? 'done' : ''}">
+            ${isAnswered ? '<i class="fa-solid fa-check"></i> Đã nhập' : 'Chưa nhập'}
+          </span>
         </div>
 
-        <div class="trans-vi-prompt">
-          ${escapeHtml(item.vi)}
+        <div class="trans-prompt-clean">
+          <div class="trans-prompt-label">Nội dung cần diễn đạt (tiếng Việt):</div>
+          <div class="trans-prompt-text">${escapeHtml(item.vi)}</div>
         </div>
 
-        ${patternText || (item.vocab_hints && item.vocab_hints.length > 0) || (item.hints && item.hints.length > 0) ? `
-          <div class="trans-hint-box">
-            ${patternText ? `
-              <div class="trans-pattern-pill">
-                <strong style="color: var(--accent-primary);"><i class="fa-solid fa-code-branch"></i> Cấu trúc câu B1 gợi ý:</strong>
-                <span class="trans-pattern-code">${escapeHtml(patternText)}</span>
-              </div>
-            ` : ''}
-            ${item.vocab_hints && item.vocab_hints.length > 0 ? `
-              <div style="font-size: 0.86rem; color: var(--text-secondary); display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.2rem;">
-                <strong style="color: #f59e0b;"><i class="fa-solid fa-lightbulb"></i> Gợi ý từ vựng:</strong>
-                ${item.vocab_hints.map(vh => `
-                  <span style="background: var(--bg-primary); border: 1px solid var(--panel-border); padding: 2px 8px; border-radius: 4px; font-size: 0.82rem;">
-                    <strong style="color: var(--text-primary);">${escapeHtml(vh.en)}</strong>: ${escapeHtml(vh.vi)}
-                  </span>
-                `).join('')}
-              </div>
-            ` : (item.hints && item.hints.length > 0 ? `
-              <div style="font-size: 0.86rem; color: var(--text-secondary); margin-top: 0.2rem;">
-                <strong style="color: #f59e0b;"><i class="fa-solid fa-lightbulb"></i> Gợi ý từ vựng / Cụm từ:</strong>
-                ${item.hints.map(h => `<span style="background: var(--bg-primary); border: 1px solid var(--panel-border); padding: 2px 8px; border-radius: 4px; margin: 2px 4px; display: inline-block;">${escapeHtml(h)}</span>`).join('')}
-              </div>
-            ` : '')}
+        ${patternText ? `
+          <div class="trans-pattern-strip">
+            <i class="fa-solid fa-code-branch"></i>
+            <span><strong>Cấu trúc B1 gợi ý:</strong> <code>${escapeHtml(patternText)}</code></span>
           </div>
         ` : ''}
 
-        <textarea class="trans-input-area" id="trans-input-${item.id}" placeholder="Gõ câu tiếng Anh của bạn tại đây..." oninput="saveTransInput('${topic.id}', '${state.transLevel}', '${item.id}', this.value)">${escapeHtml(userVal)}</textarea>
+        ${richHints.length > 0 ? `
+          <div class="letter-vocab-dropdown-wrap">
+            <button type="button" class="letter-vocab-dropdown-btn" id="letter-vocab-btn-${item.id}" aria-expanded="false" onclick="toggleLetterVocabDropdown('${item.id}')">
+              <span class="letter-vocab-btn-left">
+                <i class="fa-solid fa-lightbulb" style="color: #f59e0b;"></i>
+                <span>Gợi ý từ vựng & cụm từ</span>
+                <span class="letter-vocab-count">${richHints.length} cụm</span>
+              </span>
+              <i class="fa-solid fa-chevron-down letter-vocab-chevron"></i>
+            </button>
+            <div class="letter-vocab-dropdown-panel" id="letter-vocab-panel-${item.id}">
+              <div class="letter-vocab-panel-note">
+                <i class="fa-solid fa-keyboard"></i> Tham khảo từ/cụm từ bên dưới và <strong>tự tay gõ</strong> vào ô dịch để ghi nhớ sâu hơn:
+              </div>
+              <ul class="letter-vocab-list">
+                ${richHints.map(vh => `
+                  <li class="letter-vocab-item">
+                    <div class="letter-vocab-main">
+                      <span class="letter-vocab-en">${escapeHtml(vh.en)}</span>
+                      ${vh.vi ? `<span class="letter-vocab-sep">—</span><span class="letter-vocab-vi">${escapeHtml(vh.vi)}</span>` : ''}
+                    </div>
+                    <span class="letter-vocab-tag">${escapeHtml(vh.tag)}</span>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+          </div>
+        ` : ''}
+
+        <textarea class="trans-input-area" id="trans-input-${item.id}" placeholder="Tự gõ câu tiếng Anh của bạn tại đây..." oninput="saveTransInput('${topic.id}', '${state.transLevel}', '${item.id}', this.value)">${escapeHtml(userVal)}</textarea>
 
         <div class="trans-actions">
-          <button class="btn btn-secondary" onclick="checkTranslation('${item.id}')">
-            <i class="fa-solid fa-circle-check"></i> Kiểm tra đáp án
+          <button type="button" class="btn btn-primary" style="padding: 0.5rem 1.05rem; font-size: 0.86rem;" onclick="checkTranslation('${item.id}')">
+            <i class="fa-solid fa-magnifying-glass-chart"></i> Kiểm tra & Nhận xét
+          </button>
+          <button type="button" class="btn btn-secondary" id="trans-toggle-fb-${item.id}" style="display: none; padding: 0.5rem 0.9rem; font-size: 0.84rem;" onclick="toggleTransFeedback('${item.id}')">
+            <i class="fa-solid fa-chevron-up"></i> Thu gọn nhận xét
           </button>
         </div>
 
-        <div class="trans-answer-box" id="trans-ans-box-${item.id}">
-          <div class="trans-diff-view" id="trans-diff-${item.id}"></div>
-          <div class="trans-answer-model">
-            <strong>Đáp án chuẩn:</strong> ${escapeHtml(item.en)}
-          </div>
-          ${item.explanation ? `
-            <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.35rem; font-style: italic;">
-              💡 ${escapeHtml(item.explanation)}
-            </div>
-          ` : ''}
-        </div>
+        <div class="trans-answer-box" id="trans-ans-box-${item.id}"></div>
       </div>
     `;
   }).join('');
 
-  const bannerIntroHtml = `
-    <div style="padding: 1rem 1.25rem; background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;">
-      <div style="font-size: 0.92rem; color: var(--text-primary); line-height: 1.5;">
-        <i class="fa-solid fa-circle-info" style="color: var(--accent-primary); margin-right: 0.35rem;"></i>
-        <strong>Quy trình 5 phần thư hoàn chỉnh:</strong> Lời chào mở đầu ➔ Mở thư ➔ Thân thư ➔ Kết thư ➔ Lời chào kết thúc. Hãy hoàn thành luyện dịch từng câu rồi chuyển sang <strong>Bước 4</strong> để tự tay đánh hoàn chỉnh bức thư nhé!
-      </div>
-    </div>
-  `;
-
   const bannerBottomHtml = `
     <div class="trans-assemble-banner">
       <div>
-        <div style="font-weight: 700; font-size: 1.05rem; color: var(--text-primary); margin-bottom: 0.25rem;">
+        <div style="font-weight: 700; font-size: 1.02rem; color: var(--text-primary); margin-bottom: 0.25rem;">
           <i class="fa-solid fa-pen-nib" style="color: var(--accent-primary);"></i> Sẵn sàng tự viết hoàn chỉnh bức thư của bạn?
         </div>
         <div style="font-size: 0.88rem; color: var(--text-secondary);">
-          Sau khi luyện dịch xong các câu ở Bước 3, hãy chuyển sang Bước 4 để tự tay đánh đầy đủ 5 phần thư (Lời chào, Mở thư, Thân thư, Kết thư, Lời chào kết thúc) giúp ghi nhớ sâu hơn!
+          Sau khi luyện dịch từng câu ở Bước 3, hãy chuyển sang Bước 4 để tự tay đánh hoàn chỉnh 5 phần thư (Lời chào, Mở thư, Thân thư, Kết thư, Ký tên) nhé!
         </div>
       </div>
       <div style="display: flex; gap: 0.6rem; flex-shrink: 0; flex-wrap: wrap;">
@@ -4097,7 +4314,7 @@ function renderStep3Translation() {
     </div>
   `;
 
-  container.innerHTML = progressHeaderHtml + bannerIntroHtml + cardsHtml + bannerBottomHtml;
+  container.innerHTML = progressHeaderHtml + cardsHtml + bannerBottomHtml;
 }
 
 function saveTransInput(topicId, level, itemId, value) {
@@ -4144,6 +4361,12 @@ function checkTranslation(itemId) {
     ansBox.innerHTML = feedbackResult.html;
     ansBox.classList.add('active');
 
+    const toggleBtn = document.getElementById(`trans-toggle-fb-${itemId}`);
+    if (toggleBtn) {
+      toggleBtn.style.display = 'inline-flex';
+      toggleBtn.innerHTML = '<i class="fa-solid fa-chevron-up"></i> Thu gọn nhận xét';
+    }
+
     // Trigger feedback sounds and XP safely
     if (feedbackResult.score >= 85) {
       if (typeof playSuccessChime === 'function') playSuccessChime();
@@ -4159,9 +4382,12 @@ function checkTranslation(itemId) {
       if (typeof playSuccessChime === 'function') playSuccessChime();
       if (typeof addXP === 'function') addXP(10, 'Dịch tốt các ý chính', inputEl);
       showToast(`👏 Khá tốt! Điểm đạt ${feedbackResult.score}% - Xem nhận xét chi tiết bên dưới (+10 XP)`, 'info');
+    } else if (feedbackResult.score === 0) {
+      if (typeof playPopSound === 'function') playPopSound();
+      showToast(`⚠️ 0% - Nội dung chưa phải câu tiếng Anh hợp lệ. Xem nhận xét bên dưới!`, 'warning');
     } else {
       if (typeof playPopSound === 'function') playPopSound();
-      showToast(`🔍 Điểm đạt ${feedbackResult.score}% - Cần bổ sung ý và lưu ý ngữ pháp bên dưới!`, 'warning');
+      showToast(`🔍 Điểm đạt ${feedbackResult.score}% - Cần bổ sung ý và sửa lỗi bên dưới!`, 'warning');
     }
   } catch (err) {
     console.error('Lỗi khi kiểm tra đáp án:', err);
@@ -4402,18 +4628,27 @@ function generateDetailedSentenceFeedback(userText, item, level) {
     rawCheckpoints = generateDynamicCheckpoints(item);
   }
 
+  const isShortSection = item.section === 'salutation' || item.section === 'signoff' || item.id === 'salutation' || item.id === 'signoff';
+  const vietnameseDiacriticsRx = /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i;
+  const hasVietnameseChars = vietnameseDiacriticsRx.test(cleanUser);
+  const englishAlphaWords = (cleanUser.match(/[a-zA-Z]+(?:'[a-zA-Z]+)?/g) || []).filter(w => w.length >= 1);
+  const alphaOnlyLen = cleanUser.replace(/[^a-zA-Z]/g, '').length;
+  const isInvalidEnglish = hasVietnameseChars || alphaOnlyLen < 2 || (!isShortSection && englishAlphaWords.length < 2) || (isShortSection && englishAlphaWords.length < 1);
+
   // 2. Word Similarity Calculation
   const userWords = lowerUser.replace(/[^a-z0-9\s']/g, '').split(/\s+/).filter(Boolean);
   const modelWords = (item.en || '').toLowerCase().replace(/[^a-z0-9\s']/g, '').split(/\s+/).filter(Boolean);
   let matchedWordCount = 0;
-  userWords.forEach(w => {
-    if (isEquivalentWord(w, modelWords)) matchedWordCount++;
-  });
-  const wordSimilarity = modelWords.length > 0 ? (matchedWordCount / modelWords.length) : 0;
+  if (!isInvalidEnglish) {
+    userWords.forEach(w => {
+      if (isEquivalentWord(w, modelWords)) matchedWordCount++;
+    });
+  }
+  const wordSimilarity = (!isInvalidEnglish && modelWords.length > 0) ? (matchedWordCount / modelWords.length) : 0;
 
   const totalCount = rawCheckpoints.length;
   const evaluatedCheckpoints = rawCheckpoints.map((cp, idx) => {
-    const passed = evaluateCheckpoint(cp, idx, totalCount, cleanUser, lowerUser, item.en);
+    const passed = isInvalidEnglish ? false : evaluateCheckpoint(cp, idx, totalCount, cleanUser, lowerUser, item.en);
     return {
       ...cp,
       passed
@@ -4421,365 +4656,445 @@ function generateDetailedSentenceFeedback(userText, item, level) {
   });
 
   const passedCount = evaluatedCheckpoints.filter(cp => cp.passed).length;
-  const checkpointRatio = totalCount > 0 ? (passedCount / totalCount) : 1;
+  const checkpointRatio = totalCount > 0 ? (passedCount / totalCount) : (isInvalidEnglish ? 0 : 1);
 
   // 3. Deep Grammar, Preposition & Mechanics Analysis
   const grammarIssues = [];
   const spellingTypos = new Map();
 
-  // Check 0: Typo & Spelling detection (Dictionary + Levenshtein Distance)
-  const rawUserTokens = cleanUser.split(/\s+/);
-  const normalizedModelWords = (item.en || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
-  
-  // Expand search with vocabulary hints and alternatives
-  if (item.vocab_hints && Array.isArray(item.vocab_hints)) {
-    item.vocab_hints.forEach(vh => {
-      if (vh.en) {
-        vh.en.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).forEach(w => {
-          if (w.length >= 3 && !normalizedModelWords.includes(w)) normalizedModelWords.push(w);
-        });
-      }
-    });
-  }
-  if (item.alternatives && Array.isArray(item.alternatives)) {
-    item.alternatives.forEach(alt => {
-      alt.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).forEach(w => {
-        if (w.length >= 3 && !normalizedModelWords.includes(w)) normalizedModelWords.push(w);
-      });
-    });
-  }
-
-  rawUserTokens.forEach(tok => {
-    const cleanTok = tok.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (!cleanTok || cleanTok.length < 3) return;
-    
-    // 1. Direct match in Common Typo Dictionary
-    if (COMMON_TYPO_DICT[cleanTok]) {
-      const correctWord = COMMON_TYPO_DICT[cleanTok];
-      spellingTypos.set(cleanTok, correctWord);
-      if (!grammarIssues.some(gi => gi.title.includes('Lỗi chính tả') && gi.message.includes(cleanTok))) {
-        grammarIssues.push({
-          type: "warning",
-          title: "Lỗi chính tả (Spelling error)",
-          message: `Từ "<code>${escapeHtml(tok)}</code>" viết sai chính tả. Cần sửa đúng thành "<code>${escapeHtml(correctWord)}</code>".`
-        });
-      }
-      return;
-    }
-
-    if (isEquivalentWord(cleanTok, normalizedModelWords)) return;
-    
-    // Whitelist common valid words
-    const commonValidWords = ['first', 'second', 'third', 'also', 'and', 'but', 'or', 'so', 'because', 'since', 'that', 'this', 'with', 'from', 'into', 'over', 'after', 'before', 'hotel', 'hostel', 'stay', 'visit', 'travel', 'centre', 'center', 'city', 'room', 'rooms', 'place', 'places', 'time', 'times', 'great', 'good', 'nice', 'help', 'feel', 'well'];
-    if (commonValidWords.includes(cleanTok)) return;
-
-    // 2. Levenshtein edit distance check against model vocabulary
-    for (const mw of normalizedModelWords) {
-      if (Math.abs(cleanTok.length - mw.length) <= 2) {
-        const dist = getEditDistance(cleanTok, mw);
-        if ((dist === 1 && mw.length >= 4) || (dist === 2 && mw.length >= 7)) {
-          spellingTypos.set(cleanTok, mw);
-          if (!grammarIssues.some(gi => gi.title.includes('Lỗi chính tả') && gi.message.includes(cleanTok))) {
-            grammarIssues.push({
-              type: "warning",
-              title: "Lỗi chính tả (Spelling error)",
-              message: `Từ "<code>${escapeHtml(tok)}</code>" viết sai chính tả. Cần sửa đúng thành "<code>${escapeHtml(mw)}</code>".`
-            });
-          }
-          break;
-        }
-      }
-    }
-  });
-
-  // Check 1: Capitalization at beginning of sentence
-  const firstChar = cleanUser.charAt(0);
-  if (firstChar && firstChar === firstChar.toLowerCase() && /[a-z]/.test(firstChar)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Viết hoa đầu câu",
-      message: `Chữ cái đầu câu "<code>${firstChar}</code>" chưa được viết hoa. Câu tiếng Anh chuẩn luôn phải bắt đầu bằng chữ hoa.`
-    });
-  }
-
-  // Check 2: Ending punctuation
-  const lastChar = cleanUser.slice(-1);
-  if (item.section === 'salutation' || item.section === 'signoff' || item.id === 'salutation' || item.id === 'signoff') {
-    if (lastChar !== ',') {
+  if (isInvalidEnglish) {
+    if (hasVietnameseChars) {
       grammarIssues.push({
-        type: "warning",
-        title: "Dấu phẩy quy ước viết thư",
-        message: "Lời chào mở đầu hoặc lời chào kết thúc thư trong tiếng Anh chuẩn bắt buộc phải kết thúc bằng dấu phẩy (<code>,</code>) (ví dụ: <code>Dear Helen,</code> hoặc <code>Best wishes,</code>)."
+        type: 'warning',
+        title: 'Phát hiện ký tự tiếng Việt có dấu',
+        message: `Bạn đang nhập ký tự tiếng Việt ("<code>${escapeHtml(cleanUser)}</code>"). Vui lòng gõ một câu tiếng Anh hoàn chỉnh không dấu tiếng Việt.`
+      });
+    }
+    if (!isShortSection && englishAlphaWords.length < 2) {
+      grammarIssues.push({
+        type: 'warning',
+        title: 'Chưa phải câu tiếng Anh hoàn chỉnh',
+        message: 'Câu của bạn quá ngắn và chưa đủ chủ ngữ – động từ tiếng Anh. Hãy bấm mở mục <strong>Gợi ý từ vựng & cụm từ</strong> ở trên để tự viết thành câu hoàn chỉnh nhé.'
+      });
+    } else if (isShortSection && englishAlphaWords.length < 1) {
+      grammarIssues.push({
+        type: 'warning',
+        title: 'Chưa đúng định dạng lời chào / ký tên tiếng Anh',
+        message: 'Hãy gõ đầy đủ lời chào mở đầu hoặc lời chào kết thúc bằng tiếng Anh và kết thúc bằng dấu phẩy (ví dụ: <code>Dear Helen,</code> hoặc <code>Best wishes,</code>).'
       });
     }
   } else {
-    if (!/[.!?]/.test(lastChar)) {
-      grammarIssues.push({
-        type: "warning",
-        title: "Dấu kết thúc câu",
-        message: "Câu của bạn chưa có dấu chấm kết thúc (<code>.</code>). Luôn kết thúc câu hoàn chỉnh bằng dấu câu."
-      });
-    }
-  }
-
-  // Check 2b: Opening connector comma
-  const connMatch = cleanUser.match(/\b(firstly|secondly|finally|in addition|besides|furthermore|moreover|to begin with|first of all)\s+([a-zA-Z])/i);
-  if (connMatch && !cleanUser.match(/\b(firstly|secondly|finally|in addition|besides|furthermore|moreover|to begin with|first of all),/i)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Dấu phẩy sau liên từ chuyển ý",
-      message: `Sau liên từ mở đầu câu "<code>${connMatch[1]}</code>", quy ước viết thư tiếng Anh luôn cần có dấu phẩy: hãy viết "<code>${connMatch[1]}, ...</code>".`
-    });
-  }
-
-  // Check 3: Standalone lowercase 'i'
-  if (/\b(i)\b/.test(cleanUser)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Đại từ 'I' viết thường",
-      message: "Đại từ nhân xưng <code>I</code> trong tiếng Anh luôn luôn phải được viết hoa, kể cả khi đứng giữa câu."
-    });
-  }
-
-  // Check 4: Proper noun capitalization
-  if (/\bhanoi\b/.test(cleanUser)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Viết hoa địa danh riêng",
-      message: "Tên địa danh <code>Hanoi</code> cần viết hoa chữ cái đầu."
-    });
-  }
-  if (/\b(saigon|danang|vietnam|vietnamese|english)\b/.test(cleanUser)) {
-    const mPn = cleanUser.match(/\b(saigon|danang|vietnam|vietnamese|english)\b/)[0];
-    grammarIssues.push({
-      type: "warning",
-      title: "Viết hoa danh từ riêng / Quốc gia / Ngôn ngữ",
-      message: `Từ "<code>${mPn}</code>" là danh từ riêng, cần viết hoa chữ cái đầu.`
-    });
-  }
-  if (/\bjune\b/.test(cleanUser)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Viết hoa tên tháng",
-      message: "Tên các tháng trong năm như <code>June</code> luôn phải viết hoa chữ cái đầu."
-    });
-  }
-
-  // Check 5: Preposition with advice ('advice about' vs 'advice for / on')
-  if (/\badvice\s+about\b/i.test(cleanUser)) {
-    grammarIssues.push({
-      type: "suggestion",
-      title: "Mở rộng vốn từ: 'advice about' & 'advice for / on'",
-      message: "Bạn đã sử dụng cụm <code>advice about</code> rất tự nhiên trong thư thân mật. Để làm giàu thêm vốn từ trong bài thi VSTEP, bạn cũng có thể linh hoạt dùng <code>advice for [chuyến đi/dịp]</code> hoặc <code>advice on [chủ đề]</code>."
-    });
-  }
-
-  // Check 5b: Uncountable nouns 'an advice', 'advices', 'an information'
-  if (/\b(an\s+advice|advices)\b/i.test(cleanUser)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Danh từ không đếm được: 'advice'",
-      message: "Trong tiếng Anh, <code>advice</code> là danh từ không đếm được, không dùng 'an advice' hay 'advices'. Hãy dùng <code>some advice</code> hoặc <code>a piece of advice</code>."
-    });
-  }
-  if (/\b(an\s+information|informations)\b/i.test(cleanUser)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Danh từ không đếm được: 'information'",
-      message: "Từ <code>information</code> là danh từ không đếm được, không có dạng 'informations' hay 'an information'. Hãy dùng <code>some information</code>."
-    });
-  }
-
-  // Check 6: Missing 'to be' (is / was / are / am) before adjectives (e.g. "it convenient", "I happy")
-  const missingToBeAdjs = [
-    'convenient', 'easy', 'difficult', 'hard', 'important', 'necessary', 'great', 'nice', 
-    'wonderful', 'good', 'better', 'interesting', 'exciting', 'fun', 'safe', 'cheap', 
-    'expensive', 'crowded', 'hot', 'cold', 'cool', 'famous', 'popular', 'affordable', 'delicious'
-  ];
-  const missingToBeRegex = new RegExp(`\\b(it|this|that)\\s+(${missingToBeAdjs.join('|')})\\b`, 'i');
-  if (missingToBeRegex.test(cleanUser)) {
-    const match = cleanUser.match(missingToBeRegex);
-    grammarIssues.push({
-      type: "warning",
-      title: "Thiếu động từ 'to be' ('is')",
-      message: `Cụm "<code>${match[0]}</code>" bị thiếu động từ liên kết. Trong tiếng Anh, sau chủ ngữ "${match[1]}" đi với tính từ "${match[2]}" phải có động từ 'to be': cần viết "<code>${match[1]} is ${match[2]}</code>" (hoặc "<code>${match[1]}'s ${match[2]}</code>").`
-    });
-  }
-
-  if (/\b(i)\s+(glad|happy|excited|interested|pleased|ready|grateful)\b/i.test(cleanUser)) {
-    const match = cleanUser.match(/\b(i)\s+(glad|happy|excited|interested|pleased|ready|grateful)\b/i);
-    grammarIssues.push({
-      type: "warning",
-      title: "Thiếu động từ 'to be' ('am')",
-      message: `Cụm "<code>${match[0]}</code>" bị thiếu động từ 'to be'. Hãy viết "<code>I am ${match[2]}</code>" hoặc "<code>I'm ${match[2]}</code>".`
-    });
-  }
-
-  // Check 6b: Modal verbs + bare infinitive (e.g. should to stay -> should stay)
-  const modalToMatch = cleanUser.match(/\b(should|must|can|could|will|would|may|might)\s+to\s+([a-z]+)\b/i);
-  if (modalToMatch) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Động từ khiếm khuyết đi với động từ nguyên mẫu không 'to'",
-      message: `Sau động từ khiếm khuyết <code>${modalToMatch[1]}</code>, động từ chính luôn ở dạng nguyên mẫu không 'to' (V-bare). Cần sửa "<code>${modalToMatch[0]}</code>" thành "<code>${modalToMatch[1]} ${modalToMatch[2]}</code>".`
-    });
-  }
-  const hadBetterToMatch = cleanUser.match(/\b(had\s+better)\s+to\s+([a-z]+)\b/i);
-  if (hadBetterToMatch) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Cấu trúc 'had better + V-bare'",
-      message: `Sau 'had better' dùng động từ nguyên mẫu không 'to'. Hãy sửa "<code>${hadBetterToMatch[0]}</code>" thành "<code>had better ${hadBetterToMatch[2]}</code>".`
-    });
-  }
-
-  // Check 6c: look forward to + V-ing
-  const lookFwdMatch = cleanUser.match(/\blook\s+forward\s+to\s+(hear|see|meet|visit|receive|catch)\b/i);
-  if (lookFwdMatch) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Cấu trúc 'look forward to + V-ing'",
-      message: `Sau cụm <code>look forward to</code> bắt buộc phải dùng V-ing. Cần sửa thành "<code>look forward to ${lookFwdMatch[1]}ing</code>" (ví dụ: <code>look forward to hearing from you</code>).`
-    });
-  }
-
-  // Check 6d: Thank for your letter -> Thanks for your letter
-  if (/\bthank\s+for\s+your\b/i.test(cleanUser)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Cách diễn đạt lời cảm ơn",
-      message: "Viết đúng là <code>Thanks for your...</code> hoặc <code>Thank you for your...</code>, không dùng 'Thank for'."
-    });
-  }
-
-  // Check 6e: am/is/are + bare verb (e.g. I am write to)
-  const amVerbMatch = cleanUser.match(/\b(i\s+am|i'm)\s+(write|visit|stay|tell|give|recommend|suggest)\b/i);
-  if (amVerbMatch) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Sai dạng động từ sau 'am'",
-      message: `Sau 'am' dùng dạng V-ing trong thì tiếp diễn: hãy viết "<code>I am ${amVerbMatch[2]}ing to...</code>" hoặc dùng hiện tại đơn: "<code>I ${amVerbMatch[2]} to...</code>".`
-    });
-  }
-
-  // Check 6f: Subject-Verb Agreement for 3rd person singular (e.g. it make you feel)
-  const sVaMatch = cleanUser.match(/\b(it|this|that)\s+(make|give|help|cost|take|provide|seem|look)\s+([a-z]+)\b/i);
-  if (sVaMatch) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Hòa hợp chủ vị (Subject-Verb Agreement)",
-      message: `Chủ ngữ số ít "<code>${sVaMatch[1]}</code>" ở thì hiện tại đơn cần thêm 's/es' vào động từ: hãy viết "<code>${sVaMatch[1]} ${sVaMatch[2]}s ${sVaMatch[3]}</code>".`
-    });
-  }
-
-  // Check 6g: Missing article before countable hotel
-  if (/\bstay\s+at\s+hotel\b/i.test(cleanUser)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Mạo từ trước danh từ đếm được: 'hotel'",
-      message: "Từ 'hotel' là danh từ đếm được số ít, cần có mạo từ: hãy viết <code>stay at a hotel</code> hoặc <code>stay at the hotel</code>."
-    });
-  }
-
-  if (/\bconvenient\s+for\s+travel\b/i.test(cleanUser)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Cấu trúc với 'convenient'",
-      message: "Sau giới từ 'for' cần dùng danh từ hoặc V-ing: <code>convenient for travelling</code>, hoặc sử dụng cấu trúc chuẩn: <code>it is convenient to travel around the city</code>."
-    });
-  }
-
-  // Check 7: Conditionals
-  if (/\bif\s+i\s+was\s+you\b/i.test(cleanUser)) {
-    grammarIssues.push({
-      type: "suggestion",
-      title: "Câu điều kiện loại 2: 'If I were you'",
-      message: "Trong văn phong thi viết chuẩn, với mệnh đề giả định ngôi 'I', hãy luôn dùng <code>If I were you, I would...</code> thay vì 'was' để đạt điểm ngữ pháp tối đa."
-    });
-  }
-
-  // Check 8: Remember to V vs Remember V-ing
-  if (/\bremember\s+wearing\b/i.test(cleanUser)) {
-    grammarIssues.push({
-      type: "warning",
-      title: "Phân biệt 'remember to V' và 'remember V-ing'",
-      message: "Ở đây mang ý nghĩa nhắc nhở bạn nhớ phải mặc gì trong chuyến đi sắp tới, cần dùng <code>remember to wear</code>. Cấu trúc <code>remember wearing</code> chỉ dùng khi nhớ về một kỷ niệm đã diễn ra trong quá khứ."
-    });
-  }
-
-  // Check 9: Database bespoke grammar notes
-  if (item.grammar_notes && item.grammar_notes.length > 0) {
-    item.grammar_notes.forEach(gn => {
-      let triggered = false;
-      if (gn.trigger && typeof gn.trigger.test === 'function') {
-        triggered = gn.trigger.test(cleanUser);
-      } else if (typeof gn.trigger === 'string' && gn.trigger.trim().length > 0) {
-        try {
-          const rx = new RegExp(gn.trigger, 'i');
-          triggered = rx.test(cleanUser);
-        } catch (e) {
-          triggered = lowerUser.includes(gn.trigger.toLowerCase());
-        }
-      }
-      if (triggered) {
-        if (!grammarIssues.some(gi => gi.title === gn.title)) {
-          grammarIssues.push({
-            type: gn.type || 'suggestion',
-            title: gn.title,
-            message: gn.message
+    // Check 0: Typo & Spelling detection (Dictionary + Levenshtein Distance)
+    const rawUserTokens = cleanUser.split(/\s+/);
+    const normalizedModelWords = (item.en || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+    
+    // Expand search with vocabulary hints and alternatives
+    if (item.vocab_hints && Array.isArray(item.vocab_hints)) {
+      item.vocab_hints.forEach(vh => {
+        if (vh.en) {
+          vh.en.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).forEach(w => {
+            if (w.length >= 3 && !normalizedModelWords.includes(w)) normalizedModelWords.push(w);
           });
         }
+      });
+    }
+    if (item.alternatives && Array.isArray(item.alternatives)) {
+      item.alternatives.forEach(alt => {
+        alt.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).forEach(w => {
+          if (w.length >= 3 && !normalizedModelWords.includes(w)) normalizedModelWords.push(w);
+        });
+      });
+    }
+
+    rawUserTokens.forEach(tok => {
+      const cleanTok = tok.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!cleanTok || cleanTok.length < 3) return;
+      
+      // 1. Direct match in Common Typo Dictionary
+      if (COMMON_TYPO_DICT[cleanTok]) {
+        const correctWord = COMMON_TYPO_DICT[cleanTok];
+        spellingTypos.set(cleanTok, correctWord);
+        if (!grammarIssues.some(gi => gi.title.includes('Lỗi chính tả') && gi.message.includes(cleanTok))) {
+          grammarIssues.push({
+            type: "warning",
+            title: "Lỗi chính tả (Spelling error)",
+            message: `Từ "<code>${escapeHtml(tok)}</code>" viết sai chính tả. Cần sửa đúng thành "<code>${escapeHtml(correctWord)}</code>".`
+          });
+        }
+        return;
+      }
+
+      if (isEquivalentWord(cleanTok, normalizedModelWords)) return;
+      
+      // Whitelist common valid words
+      const commonValidWords = ['first', 'second', 'third', 'also', 'and', 'but', 'or', 'so', 'because', 'since', 'that', 'this', 'with', 'from', 'into', 'over', 'after', 'before', 'hotel', 'hostel', 'stay', 'visit', 'travel', 'centre', 'center', 'city', 'room', 'rooms', 'place', 'places', 'time', 'times', 'great', 'good', 'nice', 'help', 'feel', 'well'];
+      if (commonValidWords.includes(cleanTok)) return;
+
+      // 2. Levenshtein edit distance check against model vocabulary
+      for (const mw of normalizedModelWords) {
+        if (Math.abs(cleanTok.length - mw.length) <= 2) {
+          const dist = getEditDistance(cleanTok, mw);
+          if ((dist === 1 && mw.length >= 4) || (dist === 2 && mw.length >= 7)) {
+            spellingTypos.set(cleanTok, mw);
+            if (!grammarIssues.some(gi => gi.title.includes('Lỗi chính tả') && gi.message.includes(cleanTok))) {
+              grammarIssues.push({
+                type: "warning",
+                title: "Lỗi chính tả (Spelling error)",
+                message: `Từ "<code>${escapeHtml(tok)}</code>" viết sai chính tả. Cần sửa đúng thành "<code>${escapeHtml(mw)}</code>".`
+              });
+            }
+            break;
+          }
+        }
       }
     });
+
+    // Check 0b: Too short compared to required sentence length
+    if (!isShortSection && modelWords.length >= 6 && englishAlphaWords.length < Math.max(3, Math.floor(modelWords.length * 0.35))) {
+      grammarIssues.push({
+        type: 'warning',
+        title: 'Câu dịch còn quá ngắn',
+        message: `Câu của bạn mới có <strong>${englishAlphaWords.length} từ</strong> trong khi nội dung yêu cầu khoảng ${modelWords.length} từ. Hãy kiểm tra các vế ý còn thiếu ở trên và viết đầy đủ câu nhé.`
+      });
+    }
+
+    // Check 1: Capitalization at beginning of sentence
+    const firstChar = cleanUser.charAt(0);
+    if (firstChar && firstChar === firstChar.toLowerCase() && /[a-z]/.test(firstChar)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Viết hoa đầu câu",
+        message: `Chữ cái đầu câu "<code>${firstChar}</code>" chưa được viết hoa. Câu tiếng Anh chuẩn luôn phải bắt đầu bằng chữ hoa.`
+      });
+    }
+
+    // Check 2: Ending punctuation
+    const lastChar = cleanUser.slice(-1);
+    if (isShortSection) {
+      if (lastChar !== ',') {
+        grammarIssues.push({
+          type: "warning",
+          title: "Dấu phẩy quy ước viết thư",
+          message: "Lời chào mở đầu hoặc lời chào kết thúc thư trong tiếng Anh chuẩn bắt buộc phải kết thúc bằng dấu phẩy (<code>,</code>) (ví dụ: <code>Dear Helen,</code> hoặc <code>Best wishes,</code>)."
+        });
+      }
+    } else {
+      if (!/[.!?]/.test(lastChar)) {
+        grammarIssues.push({
+          type: "warning",
+          title: "Dấu kết thúc câu",
+          message: "Câu của bạn chưa có dấu chấm kết thúc (<code>.</code>). Luôn kết thúc câu hoàn chỉnh bằng dấu câu."
+        });
+      }
+    }
+
+    // Check 2b: Opening connector comma
+    const connMatch = cleanUser.match(/\b(firstly|secondly|finally|in addition|besides|furthermore|moreover|to begin with|first of all|however|therefore)\s+([a-zA-Z])/i);
+    if (connMatch && !cleanUser.match(/\b(firstly|secondly|finally|in addition|besides|furthermore|moreover|to begin with|first of all|however|therefore),/i)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Dấu phẩy sau liên từ chuyển ý",
+        message: `Sau liên từ mở đầu câu "<code>${connMatch[1]}</code>", quy ước viết thư tiếng Anh luôn cần có dấu phẩy: hãy viết "<code>${connMatch[1]}, ...</code>".`
+      });
+    }
+
+    // Check 3: Standalone lowercase 'i'
+    if (/\b(i)\b/.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Đại từ 'I' viết thường",
+        message: "Đại từ nhân xưng <code>I</code> trong tiếng Anh luôn luôn phải được viết hoa, kể cả khi đứng giữa câu."
+      });
+    }
+
+    // Check 4: Proper noun capitalization
+    if (/\bhanoi\b/.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Viết hoa địa danh riêng",
+        message: "Tên địa danh <code>Hanoi</code> cần viết hoa chữ cái đầu."
+      });
+    }
+    if (/\b(saigon|danang|vietnam|vietnamese|english)\b/.test(cleanUser)) {
+      const mPn = cleanUser.match(/\b(saigon|danang|vietnam|vietnamese|english)\b/)[0];
+      grammarIssues.push({
+        type: "warning",
+        title: "Viết hoa danh từ riêng / Quốc gia / Ngôn ngữ",
+        message: `Từ "<code>${mPn}</code>" là danh từ riêng, cần viết hoa chữ cái đầu.`
+      });
+    }
+    if (/\bjune\b/.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Viết hoa tên tháng",
+        message: "Tên các tháng trong năm như <code>June</code> luôn phải viết hoa chữ cái đầu."
+      });
+    }
+
+    // Check 5: Preposition with advice ('advice about' vs 'advice for / on')
+    if (/\badvice\s+about\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "suggestion",
+        title: "Mở rộng vốn từ: 'advice about' & 'advice for / on'",
+        message: "Bạn đã sử dụng cụm <code>advice about</code> rất tự nhiên trong thư thân mật. Để làm giàu thêm vốn từ trong bài thi VSTEP, bạn cũng có thể linh hoạt dùng <code>advice for [chuyến đi/dịp]</code> hoặc <code>advice on [chủ đề]</code>."
+      });
+    }
+
+    // Check 5b: Uncountable nouns 'an advice', 'advices', 'an information'
+    if (/\b(an\s+advice|advices)\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Danh từ không đếm được: 'advice'",
+        message: "Trong tiếng Anh, <code>advice</code> là danh từ không đếm được, không dùng 'an advice' hay 'advices'. Hãy dùng <code>some advice</code> hoặc <code>a piece of advice</code>."
+      });
+    }
+    if (/\b(an\s+information|informations)\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Danh từ không đếm được: 'information'",
+        message: "Từ <code>information</code> là danh từ không đếm được, không có dạng 'informations' hay 'an information'. Hãy dùng <code>some information</code>."
+      });
+    }
+
+    // Check 6: Missing 'to be' (is / was / are / am) before adjectives
+    const missingToBeAdjs = [
+      'convenient', 'easy', 'difficult', 'hard', 'important', 'necessary', 'great', 'nice', 
+      'wonderful', 'good', 'better', 'interesting', 'exciting', 'fun', 'safe', 'cheap', 
+      'expensive', 'crowded', 'hot', 'cold', 'cool', 'famous', 'popular', 'affordable', 'delicious'
+    ];
+    const missingToBeRegex = new RegExp(`\\b(it|this|that)\\s+(${missingToBeAdjs.join('|')})\\b`, 'i');
+    if (missingToBeRegex.test(cleanUser)) {
+      const match = cleanUser.match(missingToBeRegex);
+      grammarIssues.push({
+        type: "warning",
+        title: "Thiếu động từ 'to be' ('is')",
+        message: `Cụm "<code>${match[0]}</code>" bị thiếu động từ liên kết. Trong tiếng Anh, sau chủ ngữ "${match[1]}" đi với tính từ "${match[2]}" phải có động từ 'to be': cần viết "<code>${match[1]} is ${match[2]}</code>" (hoặc "<code>${match[1]}'s ${match[2]}</code>").`
+      });
+    }
+
+    if (/\b(i)\s+(glad|happy|excited|interested|pleased|ready|grateful|sorry|disappointed)\b/i.test(cleanUser)) {
+      const match = cleanUser.match(/\b(i)\s+(glad|happy|excited|interested|pleased|ready|grateful|sorry|disappointed)\b/i);
+      grammarIssues.push({
+        type: "warning",
+        title: "Thiếu động từ 'to be' ('am')",
+        message: `Cụm "<code>${match[0]}</code>" bị thiếu động từ 'to be'. Hãy viết "<code>I am ${match[2]}</code>" hoặc "<code>I'm ${match[2]}</code>".`
+      });
+    }
+
+    // Check 6b: Modal verbs + bare infinitive
+    const modalToMatch = cleanUser.match(/\b(should|must|can|could|will|would|may|might)\s+to\s+([a-z]+)\b/i);
+    if (modalToMatch) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Động từ khiếm khuyết đi với động từ nguyên mẫu không 'to'",
+        message: `Sau động từ khiếm khuyết <code>${modalToMatch[1]}</code>, động từ chính luôn ở dạng nguyên mẫu không 'to' (V-bare). Cần sửa "<code>${modalToMatch[0]}</code>" thành "<code>${modalToMatch[1]} ${modalToMatch[2]}</code>".`
+      });
+    }
+    const hadBetterToMatch = cleanUser.match(/\b(had\s+better)\s+to\s+([a-z]+)\b/i);
+    if (hadBetterToMatch) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Cấu trúc 'had better + V-bare'",
+        message: `Sau 'had better' dùng động từ nguyên mẫu không 'to'. Hãy sửa "<code>${hadBetterToMatch[0]}</code>" thành "<code>had better ${hadBetterToMatch[2]}</code>".`
+      });
+    }
+
+    // Check 6c: look forward to + V-ing
+    const lookFwdMatch = cleanUser.match(/\blook\s+forward\s+to\s+(hear|see|meet|visit|receive|catch)\b/i);
+    if (lookFwdMatch) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Cấu trúc 'look forward to + V-ing'",
+        message: `Sau cụm <code>look forward to</code> bắt buộc phải dùng V-ing. Cần sửa thành "<code>look forward to ${lookFwdMatch[1]}ing</code>" (ví dụ: <code>look forward to hearing from you</code>).`
+      });
+    }
+
+    // Check 6d: Thank for your letter -> Thanks for your letter
+    if (/\bthank\s+for\s+your\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Cách diễn đạt lời cảm ơn",
+        message: "Viết đúng là <code>Thanks for your...</code> hoặc <code>Thank you for your...</code>, không dùng 'Thank for'."
+      });
+    }
+
+    // Check 6e: am/is/are + bare verb
+    const amVerbMatch = cleanUser.match(/\b(i\s+am|i'm)\s+(write|visit|stay|tell|give|recommend|suggest)\b/i);
+    if (amVerbMatch) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Sai dạng động từ sau 'am'",
+        message: `Sau 'am' dùng dạng V-ing trong thì tiếp diễn: hãy viết "<code>I am ${amVerbMatch[2]}ing to...</code>" hoặc dùng hiện tại đơn: "<code>I ${amVerbMatch[2]} to...</code>".`
+      });
+    }
+
+    // Check 6f: Subject-Verb Agreement for 3rd person singular
+    const sVaMatch = cleanUser.match(/\b(it|this|that)\s+(make|give|help|cost|take|provide|seem|look)\s+([a-z]+)\b/i);
+    if (sVaMatch) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Hòa hợp chủ vị (Subject-Verb Agreement)",
+        message: `Chủ ngữ số ít "<code>${sVaMatch[1]}</code>" ở thì hiện tại đơn cần thêm 's/es' vào động từ: hãy viết "<code>${sVaMatch[1]} ${sVaMatch[2]}s ${sVaMatch[3]}</code>".`
+      });
+    }
+
+    // Check 6g: Common B1 collocation & verb pattern slips
+    if (/\bstay\s+at\s+hotel\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Mạo từ trước danh từ đếm được: 'hotel'",
+        message: "Từ 'hotel' là danh từ đếm được số ít, cần có mạo từ: hãy viết <code>stay at a hotel</code> hoặc <code>stay at the hotel</code>."
+      });
+    }
+    if (/\bconvenient\s+for\s+travel\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Cấu trúc với 'convenient'",
+        message: "Sau giới từ 'for' cần dùng danh từ hoặc V-ing: <code>convenient for travelling</code>, hoặc sử dụng cấu trúc chuẩn: <code>it is convenient to travel around the city</code>."
+      });
+    }
+    const wantVing = cleanUser.match(/\bwant\s+([a-z]+ing)\b/i);
+    if (wantVing) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Cấu trúc 'want + to V'",
+        message: `Sau động từ <code>want</code> dùng <code>to + V nguyên mẫu</code>, không dùng V-ing (<code>${wantVing[0]}</code>).`
+      });
+    }
+    const suggestToV = cleanUser.match(/\b(suggest|recommend)\s+to\s+([a-z]+)\b/i);
+    if (suggestToV) {
+      grammarIssues.push({
+        type: "warning",
+        title: `Cấu trúc với '${suggestToV[1]}'`,
+        message: `Không dùng <code>${suggestToV[0]}</code>. Hãy dùng <code>${suggestToV[1]} + V-ing</code> hoặc <code>${suggestToV[1]} that you should ${suggestToV[2]}...</code>.`
+      });
+    }
+    if (/\binterested\s+(about|for)\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Giới từ đi với 'interested'",
+        message: "Tính từ <code>interested</code> luôn đi với giới từ <code>in</code> (ví dụ: <code>interested in joining the course</code>)."
+      });
+    }
+    if (/\bdiscuss\s+about\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Động từ 'discuss' không đi với 'about'",
+        message: "Hãy viết trực tiếp <code>discuss + [vấn đề]</code> (không thêm 'about' phía sau)."
+      });
+    }
+
+    // Check 7: Conditionals
+    if (/\bif\s+i\s+was\s+you\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "suggestion",
+        title: "Câu điều kiện loại 2: 'If I were you'",
+        message: "Trong văn phong thi viết chuẩn, với mệnh đề giả định ngôi 'I', hãy luôn dùng <code>If I were you, I would...</code> thay vì 'was' để đạt điểm ngữ pháp tối đa."
+      });
+    }
+
+    // Check 8: Remember to V vs Remember V-ing
+    if (/\bremember\s+wearing\b/i.test(cleanUser)) {
+      grammarIssues.push({
+        type: "warning",
+        title: "Phân biệt 'remember to V' và 'remember V-ing'",
+        message: "Ở đây mang ý nghĩa nhắc nhở bạn nhớ phải mặc gì trong chuyến đi sắp tới, cần dùng <code>remember to wear</code>. Cấu trúc <code>remember wearing</code> chỉ dùng khi nhớ về một kỷ niệm đã diễn ra trong quá khứ."
+      });
+    }
+
+    // Check 9: Database bespoke grammar notes
+    if (item.grammar_notes && item.grammar_notes.length > 0) {
+      item.grammar_notes.forEach(gn => {
+        let triggered = false;
+        if (gn.trigger && typeof gn.trigger.test === 'function') {
+          triggered = gn.trigger.test(cleanUser);
+        } else if (typeof gn.trigger === 'string' && gn.trigger.trim().length > 0) {
+          try {
+            const rx = new RegExp(gn.trigger, 'i');
+            triggered = rx.test(cleanUser);
+          } catch (e) {
+            triggered = lowerUser.includes(gn.trigger.toLowerCase());
+          }
+        }
+        if (triggered) {
+          if (!grammarIssues.some(gi => gi.title === gn.title)) {
+            grammarIssues.push({
+              type: gn.type || 'suggestion',
+              title: gn.title,
+              message: gn.message
+            });
+          }
+        }
+      });
+    }
   }
 
   // 4. Calculate Final Composite Score (0 - 100%)
-  // Checkpoints: 50%, Word & Semantic Match: 40%, Mechanics/Grammar: 10%
   const warningCount = grammarIssues.filter(g => g.type === 'warning').length;
-  
-  let mechanicsScore = 10;
-  if (warningCount === 1) mechanicsScore = 4;
-  else if (warningCount === 2) mechanicsScore = 1;
-  else if (warningCount >= 3) mechanicsScore = 0;
+  let rawScore = 0;
 
-  // Cap effectiveCpRatio at 1.0 (cannot exceed 100%)
-  const effectiveCpRatio = Math.min(1.0, checkpointRatio);
-
-  let rawScore = Math.round((effectiveCpRatio * 50) + (Math.min(1.0, wordSimilarity) * 40) + mechanicsScore);
-
-  // Apply warning penalty caps:
-  // If there are ANY warnings (spelling, grammar, punctuation), it CANNOT be 95% or 100%!
-  if (warningCount >= 3) {
-    rawScore = Math.min(64, rawScore);
-  } else if (warningCount === 2) {
-    rawScore = Math.min(74, rawScore);
-  } else if (warningCount === 1) {
-    rawScore = Math.min(84, rawScore);
+  if (isInvalidEnglish) {
+    rawScore = 0;
   } else {
-    // 0 warnings - truly clean translation
-    if (passedCount === totalCount && wordSimilarity >= 0.95 && mechanicsScore === 10) {
-      rawScore = 100;
-    } else if (passedCount === totalCount && wordSimilarity >= 0.85) {
-      rawScore = Math.max(90, Math.min(95, rawScore));
+    let mechanicsScore = 10;
+    if (warningCount === 1) mechanicsScore = 4;
+    else if (warningCount === 2) mechanicsScore = 1;
+    else if (warningCount >= 3) mechanicsScore = 0;
+
+    const effectiveCpRatio = Math.min(1.0, checkpointRatio);
+    rawScore = Math.round((effectiveCpRatio * 50) + (Math.min(1.0, wordSimilarity) * 40) + mechanicsScore);
+
+    // If 0 core clauses passed, cap score tightly
+    if (totalCount > 0 && passedCount === 0) {
+      rawScore = Math.min(20, rawScore);
     }
+    // If very short compared to target sentence
+    if (!isShortSection && modelWords.length >= 6 && englishAlphaWords.length < Math.max(3, Math.floor(modelWords.length * 0.35))) {
+      rawScore = Math.min(35, rawScore);
+    }
+
+    // Apply warning penalty caps
+    if (warningCount >= 3) {
+      rawScore = Math.min(64, rawScore);
+    } else if (warningCount === 2) {
+      rawScore = Math.min(74, rawScore);
+    } else if (warningCount === 1) {
+      rawScore = Math.min(84, rawScore);
+    } else {
+      if (passedCount === totalCount && wordSimilarity >= 0.95 && mechanicsScore === 10) {
+        rawScore = 100;
+      } else if (passedCount === totalCount && wordSimilarity >= 0.85) {
+        rawScore = Math.max(90, Math.min(95, rawScore));
+      }
+    }
+    rawScore = Math.min(100, Math.max(0, rawScore));
   }
-  rawScore = Math.min(100, Math.max(15, rawScore));
 
   let statusClass = 'score-good';
   let statusText = 'Khá tốt (Đạt ý chính)';
   let statusIcon = 'fa-circle-half-stroke';
-  if (rawScore >= 85) {
+  if (rawScore === 0) {
+    statusClass = 'score-review';
+    statusText = 'Chưa phải câu tiếng Anh hợp lệ';
+    statusIcon = 'fa-circle-xmark';
+  } else if (rawScore >= 85) {
     statusClass = 'score-excellent';
     statusText = 'Xuất sắc (Rất hoàn chỉnh)';
     statusIcon = 'fa-circle-check';
+  } else if (rawScore < 40) {
+    statusClass = 'score-review';
+    statusText = 'Chưa đạt yêu cầu (Cần dịch lại đủ ý)';
+    statusIcon = 'fa-circle-exclamation';
   } else if (rawScore < 65) {
     statusClass = 'score-review';
-    statusText = 'Cần sửa lỗi ngữ pháp & chính tả';
+    statusText = 'Cần bổ sung ý & sửa lỗi ngữ pháp';
     statusIcon = 'fa-circle-exclamation';
   }
 
   // 5. Generate Enhanced Diff
-  const diffHtml = generateEnhancedDiff(cleanUser, item.en, grammarIssues, spellingTypos);
+  const diffHtml = isInvalidEnglish
+    ? `<span class="diff-word-error" title="Nội dung chưa hợp lệ">${escapeHtml(cleanUser)}</span>`
+    : generateEnhancedDiff(cleanUser, item.en, grammarIssues, spellingTypos);
 
   // 6. Build Feedback HTML
   const html = `
@@ -5194,7 +5509,7 @@ function closePromptModal() {
   if (modal) modal.classList.remove('active');
 }
 
-// Suggested Ideas Modal
+// Suggested Ideas Modal (Clean read-only reference — students type manually)
 function openIdeasModal() {
   const topic = state.currentTopic;
   if (!topic) return;
@@ -5203,37 +5518,50 @@ function openIdeasModal() {
   if (!modal || !body) return;
 
   const details = topic.details || {};
-  const ideas = details.suggested_ideas || generateFallbackIdeas(topic);
+  const ideas = (details.suggested_ideas && details.suggested_ideas.length > 0)
+    ? details.suggested_ideas
+    : smartGenerateFallbackIdeas(topic);
 
   body.innerHTML = `
     <div style="display: flex; flex-direction: column; gap: 1rem;">
-      <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0 0 0.25rem 0;">
-        Dưới đây là các ý tưởng gợi ý (Action ➔ Reason). Bạn có thể bấm nút <strong>Sao chép</strong> để lấy ý chèn vào bài:
+      <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 0;">
+        Tham khảo ý tưởng & cụm từ gợi ý theo từng yêu cầu đề bài và <strong>tự tay diễn đạt</strong> vào bài viết của bạn:
       </p>
-      ${ideas.map(group => `
-        <div style="background: var(--bg-primary); border: 1px solid var(--panel-border); border-radius: var(--radius-md); padding: 1rem;">
-          <h4 style="margin: 0 0 0.6rem 0; color: var(--accent-primary); font-size: 0.95rem; display: flex; align-items: center; gap: 0.5rem;">
-            <i class="fa-solid ${group.icon || 'fa-check'}"></i> ${escapeHtml(group.title_en || group.category_title)} 
-            <span style="font-weight: normal; color: var(--text-muted);">(${escapeHtml(group.title_vi || group.category_vi)})</span>
-          </h4>
-          <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-            ${group.options.map(opt => `
-              <div style="background: var(--bg-secondary); padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); font-size: 0.86rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem;">
-                <div style="flex-grow: 1; line-height: 1.5;">
-                  <strong style="color: var(--text-primary);">${escapeHtml(opt.action_en)}</strong> 
-                  <span style="color: var(--text-muted);">(${escapeHtml(opt.action_vi)})</span>
-                  <div style="color: var(--accent-primary); font-size: 0.83rem; margin-top: 2px;">
-                    ➔ ${escapeHtml(opt.reason_en)} <span style="color: var(--text-muted);">(${escapeHtml(opt.reason_vi)})</span>
-                  </div>
-                </div>
-                <button class="btn btn-secondary" onclick="copyIdeaText('${escapeHtml(opt.action_en + ' ' + opt.reason_en)}')" style="font-size: 0.72rem; padding: 0.25rem 0.5rem; white-space: nowrap;">
-                  <i class="fa-solid fa-copy"></i>
-                </button>
+      ${ideas.map((group, gIdx) => {
+        const gTitleVi = group.title_vi || group.category_vi || '';
+        const gTitleEn = group.title_en || group.requirement_title || group.category_title || `Requirement ${gIdx + 1}`;
+        return `
+          <div class="idea-req-section">
+            <div class="idea-req-header">
+              <div class="idea-req-title-wrap">
+                <span class="idea-req-num">${gIdx + 1}</span>
+                <h4 class="idea-req-title">${gTitleVi ? `${escapeHtml(gTitleVi)} <span class="idea-req-en">(${escapeHtml(gTitleEn)})</span>` : escapeHtml(gTitleEn)}</h4>
               </div>
-            `).join('')}
+            </div>
+            <div class="idea-options-list">
+              ${(group.options || []).map((opt, optIdx) => {
+                const actVi = (opt.action_vi || opt.problem_vi || opt.action || '').trim();
+                const actEn = (opt.action_en || opt.en_suggestion || opt.problem_en || '').trim();
+                const rsnVi = (opt.reason_vi || opt.impact_vi || '').trim();
+                const rsnEn = (opt.reason_en || opt.impact_en || '').trim();
+                const kwParts = [actEn, rsnEn].filter(Boolean);
+                return `
+                  <div class="idea-option-clean" style="cursor: default;">
+                    <div class="idea-option-body">
+                      <div class="idea-option-headline">
+                        <span class="idea-option-num">Gợi ý ${optIdx + 1}:</span>
+                        <span class="idea-option-vi">${escapeHtml(actVi || actEn)}</span>
+                      </div>
+                      ${rsnVi ? `<div class="idea-option-reason"><strong>↳ Chi tiết:</strong> ${escapeHtml(rsnVi)}</div>` : ''}
+                      ${kwParts.length > 0 ? `<div class="idea-option-keywords"><i class="fa-solid fa-key"></i> <span><strong>Cụm từ tiếng Anh:</strong> ${escapeHtml(kwParts.join(' • '))}</span></div>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
           </div>
-        </div>
-      `).join('')}
+        `;
+      }).join('')}
     </div>
   `;
   modal.classList.add('active');
@@ -5312,6 +5640,22 @@ function submitLetterAction() {
 
   // Run VSTEP Evaluation
   const evalResult = evaluateVstepLetter(text, state.currentTopic);
+
+  // Sync to Cloud Teacher Manager (will be patched with official Trợ lý Miss Nguyệt score once graded)
+  state.lastCloudRecordPromise = window.LetterStudentManager
+    ? window.LetterStudentManager.recordSubmission({
+        level: 'B1',
+        studentName: (state.studentProfile && state.studentProfile.name) || 'Học viên',
+        studentClass: (state.studentProfile && state.studentProfile.class) || '',
+        topicId: state.currentTopic ? state.currentTopic.id : '',
+        topicTitle: state.currentTopic ? (state.currentTopic.title_en || state.currentTopic.title_vi || '') : '',
+        categoryTitle: (typeof getCurrentCategory === 'function' && getCurrentCategory()) ? getCurrentCategory().title : 'Task 1',
+        wordCount: evalResult.wordCount || text.split(/\s+/).filter(Boolean).length,
+        score: Number(evalResult.finalScore || 0),
+        scoreSource: 'system',
+        content: text
+      })
+    : null;
 
   // Render Evaluation Results in Right Pane & Dashboard View
   renderEvaluationView(evalResult, text);
@@ -6599,7 +6943,29 @@ function renderEvaluationView(evalResult, userText) {
     listEl.innerHTML = tabNavHtml + sentencesContentHtml + rubricContentHtml + modelContentHtml;
     if (window.VstepAIGrader) {
       const _p = (state && state.currentTopic && state.currentTopic.prompt) ? state.currentTopic.prompt : '';
-      window.VstepAIGrader.mountSingle(listEl, { taskType: 'task1', targetLevel: 'B1', prompt: _p, essay: userText });
+      window.VstepAIGrader.mountSingle(listEl, {
+        taskType: 'task1',
+        targetLevel: 'B1',
+        prompt: _p,
+        essay: userText,
+        onGraded: function(aiData) {
+          if (state.lastCloudRecordPromise && window.LetterStudentManager) {
+            Promise.resolve(state.lastCloudRecordPromise).then(function(recId) {
+              if (recId) window.LetterStudentManager.patchSubmissionWithAI(recId, aiData);
+            });
+          }
+          if (aiData && typeof aiData.overallScore !== 'undefined' && !isNaN(Number(aiData.overallScore))) {
+            try {
+              const hist = JSON.parse(localStorage.getItem('letter_history')) || [];
+              if (hist.length > 0 && state.currentTopic && String(hist[0].topicId) === String(state.currentTopic.id)) {
+                hist[0].score = Number(Number(aiData.overallScore).toFixed(1));
+                localStorage.setItem('letter_history', JSON.stringify(hist));
+                if (typeof initDashboardStats === 'function') initDashboardStats();
+              }
+            } catch (e) {}
+          }
+        }
+      });
     }
   }
 }
