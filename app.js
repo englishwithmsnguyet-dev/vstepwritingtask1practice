@@ -503,8 +503,8 @@ const state = {
 // ==========================================================================
 // WELCOME MODAL & STUDENT LOGIN
 // ==========================================================================
-const ACCESS_PASSWORDS = ['STUDYHARD', 'PRACTICEWRITING'];
-const ALLOWED_CLASSES = ['CB206', 'CB210'];
+const ACCESS_PASSWORDS = ['STUDYHARD', 'PRACTICEWRITING', 'VSTEPWRITING', 'VSTEOWRITING'];
+const ALLOWED_CLASSES = ['CB206', 'CB210', 'CB211', 'CB213', 'ONB103', 'B212'];
 const VALID_STUDENTS = {
   'CB206': [
     'Văn Như Anh', 'Nguyễn Thị Vân Anh', 'Nguyễn Thị Hồng Duyên', 'Nguyễn Thị Thúy Hồng',
@@ -517,6 +517,31 @@ const VALID_STUDENTS = {
     'Trần Văn Hữu', 'Trần Văn Kim Khoa', 'Nguyễn Thanh Nâng', 'Huỳnh Kỳ Nguyên', 
     'Võ Thị Kim Nguyên', 'Võ Hùng Sanh', 'Tiền Thị Thanh Thảo', 'Trần Thị Thanh Thảo', 'Đặng Thị Kim Thoa', 
     'Trần Thị Tiên Tiên', 'Lê Kim Tuyền'
+  ],
+  'CB211': [
+    'Hồ Anh Quân', 'Lê Thành Nghiệp', 'Lê Khánh Lâm', 'Huỳnh Thị Ngọc Thắm',
+    'Mai Trần Xuân Mai', 'Lê Thị Uyển Nhi', 'Nguyễn Thụy Thanh Trúc'
+  ],
+  'CB213': [
+    'Nguyễn Quốc Anh', 'Hoàng Hợp Minh Châu', 'Đặng Châu Gia Huy', 'Trần Minh Tuệ Mẩn',
+    'Trần Minh Tuệẫn', 'Đặng Thị Trúc Măng', 'Trương Thị Kha My', 'Ngô Diễm My', 'Chiêm Chúc Ngân',
+    'Huỳnh Thị Yến Nhi', 'Phạm Nguyễn Tâm Như', 'Phạm Nhựt Tiến', 'Phạm Nhật Tiến', 'Lê Thị Tú Trinh',
+    'Trần Ngọc Vinh'
+  ],
+  'ONB103': [
+    'Nguyễn Thị Duy', 'Phạm Trần Mỹ Hân', 'Trịnh Thị Thu Hiền', 'Nguyễn Hoàng Kha',
+    'Phạm Thị Út Lụa', 'Phạm Thị Út Lua', 'Lê Huỳnh Diễm My', 'Nguyễn Thị Ngọc Mỹ',
+    'Huỳnh Thị Kim Ngân', 'Trần Thị Kim Ngân', 'Nguyễn Thị Tiểu Phụng', 'Trần Yến Phụng',
+    'Phạm Ngọc Thạch', 'Cao Thị Thu Trang', 'Nguyễn Thị Thanh Tuyền', 'Trần Phạm Phương Uyên',
+    'Trần Ngô Mỹ Vy'
+  ],
+  'B212': [
+    'Nguyễn Duy Hồng Anh', 'Nguyễn Ngọc Minh Anh', 'Nguyễn Lê Mỹ Hân', 'Nguyễn Hồng Minh Huy',
+    'Nguyễn Quốc Khải', 'Đoàn Nguyễn Đình Khang', 'Lê Nguyễn Gia Khánh', 'Nguyễn Hữu Khánh',
+    'Hồ Thị Ngọc Lan', 'Trần Thị Hồng Lỉnh', 'Trần Thị Hồng Lĩnh', 'Võ Thị Triệu Minh', 'Hứa Đình Nghi',
+    'Võ Thị Bảo Ngọc', 'Lê Tiến Phát', 'Nguyễn Hoàng Thông', 'Trần Hoàng Thông', 'Nguyễn Kim Tiền',
+    'Lê Thị Bảo Trân', 'Võ Thị Diễm Trinh', 'Nguyễn Tấn Trung', 'Nguyễn Tiến Trung', 'Trần Thị Ánh Tuyết',
+    'Đặng Nguyễn Khánh Uyên', 'Nguyễn Thị Chúc Yến'
   ]
 };
 
@@ -576,7 +601,7 @@ function enterRoom() {
   }
 
   const normName = nameVal.toUpperCase();
-  let finalClassVal = classVal;
+  let finalClassVal = classVal === '0NB103' ? 'ONB103' : classVal;
 
   // Kiểm tra tài khoản Giáo viên (Tên: PTMN, Mã: GV, không cần pass)
   const isTeacher = (normName === 'PTMN' && (finalClassVal === 'GV' || !finalClassVal)) || (normName === 'PTMN' && finalClassVal === 'GV');
@@ -603,7 +628,7 @@ function enterRoom() {
 
     if (!ALLOWED_CLASSES.includes(finalClassVal)) {
       if (loginError) {
-        loginError.textContent = 'Hệ thống hiện tại chỉ mở cho lớp CB206 và CB210! Vui lòng kiểm tra lại.';
+        loginError.textContent = `Hệ thống hiện tại chỉ mở cho các lớp: ${ALLOWED_CLASSES.join(', ')}! Vui lòng kiểm tra lại.`;
         loginError.style.display = 'block';
       }
       if (studentClassInput) {
@@ -824,7 +849,8 @@ function saveStudentProfile() {
   const classInput = document.getElementById('modalStudentClassInput');
   const name = nameInput ? nameInput.value.trim() : '';
   const rawCls = classInput ? classInput.value.trim() : '';
-  const cls = rawCls.toUpperCase().replace(/[\s\-_]+/g, '');
+  const rawUpperCls = rawCls.toUpperCase().replace(/[\s\-_]+/g, '');
+  const cls = rawUpperCls === '0NB103' ? 'ONB103' : rawUpperCls;
   
   if (!name) {
     showToast('Vui lòng nhập Họ và Tên', 'warning');
@@ -832,7 +858,7 @@ function saveStudentProfile() {
   }
 
   if (!cls || !ALLOWED_CLASSES.includes(cls)) {
-    showToast('Hệ thống hiện tại chỉ mở cho lớp CB206 và CB210!', 'warning');
+    showToast(`Hệ thống hiện tại chỉ mở cho các lớp: ${ALLOWED_CLASSES.join(', ')}!`, 'warning');
     return;
   }
 
