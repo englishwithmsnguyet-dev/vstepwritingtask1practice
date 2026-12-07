@@ -28,6 +28,37 @@
 
   var ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbyV8efK2p2EuHl24OVW3njDJfAl12OOsArvvxgXVX0du1aM1_EbmtkUrkac9d9uZLmL/exec';
   var TEACHER_API_KEY = 'PTMN_VSTEP_2026';
+  var PORTAL_HOME_URL = 'https://englishwithmsnguyet-dev.github.io/elearning-profile/';
+  var PORTAL_SSO_KEY = 'vstep_elearning_sso_v1';
+
+  // Supabase Realtime LIVE Classroom Monitor (Presence + Broadcast)
+  var SUPABASE_URL = 'https://xznlqsjwumhtidiwwddc.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_2ZXHrGz7ubg2iV_hv7R2LQ_fenYyBCZ';
+  var LIVE_CHANNEL_NAME = 'vstep-miss-nguyet-live-v1';
+  var SUPABASE_CDN_URLS = [
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+  ];
+
+  // Phân quyền trình độ theo từng trang web (B1 không vào B2, B2 không vào B1)
+  var SITE_LEVEL_MAP = {
+    'vstepspeakingpart1b1': 'B1',
+    'speakingpart2b1': 'B1',
+    'speakingpart3b1': 'B1',
+    'vstepwritingtask1b1': 'B1',
+    'vstepwritingtask1practice-b1': 'B1',
+    'vstepwritingtask2b1': 'B1',
+    'vstepwritingpractice-b1': 'B1',
+
+    'vstepspeakingpart1b2': 'B2',
+    'speakingpart2b2': 'B2',
+    'speakingpart3b2': 'B2',
+    'vstepwritingtask1b2': 'B2',
+    'vstepwritingtask1practice-b2': 'B2',
+    'writingtask1practice-b2nangcao': 'B2',
+    'vstepwritingtask2b2': 'B2',
+    'vstepwritingpractice-b2': 'B2'
+  };
 
   var currentScript = document.currentScript;
   if (!currentScript) {
@@ -39,6 +70,13 @@
     (location.pathname.split('/').filter(Boolean)[0] || 'vstep-web');
   var SITE_NAME = (currentScript && currentScript.getAttribute('data-site-name')) ||
     (document.title ? document.title.split('-')[0].trim() : SITE_ID);
+
+  // Tách riêng hoàn toàn nếu 2 web dùng chung codebase nhưng khác đường dẫn GitHub Pages
+  var _pathSlug = (location.pathname.split('/').filter(Boolean)[0] || '').toLowerCase();
+  if (_pathSlug === 'writingtask1practice-b2nangcao') {
+    SITE_ID = 'writingtask1practice-b2nangcao';
+    SITE_NAME = 'VIET THU B2 NANG CAO';
+  }
 
   var SESSION_STORAGE_KEY = 'vstep_unified_access_v2_' + SITE_ID;
   var TEACHER_FLAG_KEY = 'vstep_unified_teacher_flag_' + SITE_ID;
@@ -71,6 +109,7 @@
     'vstepwritingtask1practice': ['json:letter_student_profile'],
     'vstepwritingtask1practice-b1': ['json:letter_student_profile'],
     'vstepwritingtask1practice-b2': ['json:letter_student_profile'],
+    'writingtask1practice-b2nangcao': ['json:letter_student_profile'],
     'vstepwritingtask2b1': ['json:vstep_student_info'],
     'vstepwritingtask2b2': ['json:vstep_b2_student_info', 'pair:vstep_b2_student_name|vstep_b2_student_class'],
     'vstepwritingtask1b1': ['pair:vstep_student_name|vstep_student_class'],
@@ -602,7 +641,8 @@
     var scoreSelectors = [
       '#score-container', '#score-display', '#score-display-10', '#estimated-score',
       '#result-score', '#final-score', '#total-score', '#quiz-score', '#exam-score',
-      '#cbt-review-score-text', '.score-value', '.result-score', '.final-score',
+      '#cbt-review-score-text', '#feedbackScorePill', '#exercise-result-modal',
+      '.score-value', '.result-score', '.final-score',
       '.band-score', '.sg-overall-band', '.sg-band-value', '.sg-score-val',
       '.vstep-ai-overall-score', '.ai-overall-score', '.ai-score-number'
     ];
@@ -763,7 +803,8 @@
       if (/backup|import|export|json|feedback|note/i.test(ta.id || '')) continue;
       var val = String(ta.value || '').trim();
       var wc = countWords(val);
-      if (wc < 20) continue;
+      var minWordThreshold = (SITE_ID === 'sentencewritingpractice' || SITE_ID === 'vstepbasicwriting') ? 3 : 20;
+      if (wc < minWordThreshold) continue;
       // Tránh bắt nhầm JSON sao lưu
       if (val.charAt(0) === '{' && val.charAt(val.length - 1) === '}') continue;
 
@@ -775,7 +816,8 @@
       totalWords += wc;
     }
 
-    if (!collected.length || totalWords < 25) return;
+    var minTotalWords = (SITE_ID === 'sentencewritingpractice' || SITE_ID === 'vstepbasicwriting') ? 3 : 25;
+    if (!collected.length || totalWords < minTotalWords) return;
 
     var combinedText = collected.join('\n\n────────────────────────\n\n');
     var res = detectCurrentResult();
@@ -1473,8 +1515,11 @@
       if (initRes) recordResultItem(initRes);
       setTimeout(backfillLocalHistoryOnce, 4500);
       scheduleFlush(1800);
+      ensureLiveRealtimeStarted();
       return;
     }
+
+    ensureLiveRealtimeStarted();
 
     var now = Date.now();
     var isActiveTab = document.visibilityState === 'visible';
@@ -1507,6 +1552,10 @@
     if ((now - lastSentAt) >= HEARTBEAT_INTERVAL_MS) {
       sendToSheet(false, false);
     }
+
+    if (tickCount % 6 === 0) {
+      syncLivePresence(false);
+    }
   }
 
   function markActivity() {
@@ -1517,8 +1566,13 @@
     window.addEventListener(evt, markActivity, { passive: true, capture: true });
   });
 
-  document.addEventListener('input', function () {
+  document.addEventListener('input', function (e) {
     captureLoginInputsFromDOM();
+    onLiveWorkInputEvent(e);
+  }, true);
+
+  document.addEventListener('change', function (e) {
+    onLiveWorkChangeEvent(e);
   }, true);
 
   document.addEventListener('click', function (e) {
@@ -1548,6 +1602,7 @@
           scheduleFlush(3000);
         }
       }
+      onLiveWorkClickEvent();
     }, isSubmitClick ? 1200 : 600);
   }, true);
 
@@ -1564,15 +1619,23 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') {
       if (sessionState && !isMarkedTeacherSession()) {
+        liveTabSwitchCount++;
+        liveLastAwayAt = Date.now();
         recordContentItem(detectCurrentContent());
         recordResultItem(detectCurrentResult());
         captureWritingWork(true);
         captureQuizAndDictationResult(true);
         persistSession();
         sendToSheet(true, true);
+        syncLivePresence(true);
+        broadcastLiveWorkSnapshot(true);
       }
     } else {
       markActivity();
+      if (sessionState && !isMarkedTeacherSession()) {
+        syncLivePresence(true);
+        if (liveTeacherWatching) broadcastLiveWorkSnapshot(true);
+      }
     }
   });
 
@@ -1584,14 +1647,811 @@
       captureQuizAndDictationResult(true);
       persistSession();
       sendToSheet(true, true);
+      teardownLiveRealtime();
     }
   });
 
   setInterval(onTick, 1000);
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { setTimeout(onTick, 1200); });
+    document.addEventListener('DOMContentLoaded', function () {
+      initPortalSSOAndGuards();
+      setTimeout(onTick, 1200);
+    });
   } else {
+    initPortalSSOAndGuards();
     setTimeout(onTick, 1200);
+  }
+
+  // ==========================================================================
+  // 8. E-LEARNING PROFILE SSO, KHÓA TRÌNH ĐỘ B1/B2 & NÚT QUAY VỀ HỒ SƠ
+  // ==========================================================================
+  function readPortalSSO() {
+    var raw = safeStorageGet(localStorage, PORTAL_SSO_KEY);
+    var sso = safeJsonParse(raw);
+    if (!sso || typeof sso !== 'object') return null;
+    return sso;
+  }
+
+  function mountPortalBackButton() {
+    if (!document.body || document.getElementById('vstep-portal-back-pill')) return;
+    var a = document.createElement('a');
+    a.id = 'vstep-portal-back-pill';
+    a.href = PORTAL_HOME_URL;
+    a.title = 'Quay về trang E-Learning Profile – English with Miss Nguyet';
+    a.innerHTML = '<span>⬅️</span><span>Hồ sơ học tập</span>';
+    a.setAttribute('style', [
+      'position:fixed',
+      'left:14px',
+      'bottom:14px',
+      'z-index:99990',
+      'display:inline-flex',
+      'align-items:center',
+      'gap:6px',
+      'padding:8px 13px',
+      'border-radius:999px',
+      'background:rgba(30,27,75,0.9)',
+      'color:#ffffff',
+      'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif',
+      'font-size:12.5px',
+      'font-weight:700',
+      'text-decoration:none',
+      'box-shadow:0 6px 18px rgba(15,23,42,0.25)',
+      'border:1px solid rgba(255,255,255,0.22)',
+      'backdrop-filter:blur(6px)',
+      'transition:transform .16s ease, background .16s ease'
+    ].join(';'));
+    a.onmouseenter = function () { a.style.transform = 'translateY(-2px)'; a.style.background = '#4338ca'; };
+    a.onmouseleave = function () { a.style.transform = 'none'; a.style.background = 'rgba(30,27,75,0.9)'; };
+    document.body.appendChild(a);
+  }
+
+  function mountLevelLockOverlay(requiredLevel, studentLevel, studentName, classCode) {
+    if (!document.body || document.getElementById('vstep-level-lock-overlay')) return;
+    var ov = document.createElement('div');
+    ov.id = 'vstep-level-lock-overlay';
+    ov.setAttribute('style', [
+      'position:fixed',
+      'inset:0',
+      'z-index:2147483647',
+      'background:rgba(15,23,42,0.94)',
+      'backdrop-filter:blur(8px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:20px',
+      'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif'
+    ].join(';'));
+    ov.innerHTML = '' +
+      '<div style="max-width:480px;width:100%;background:#ffffff;border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.4);">' +
+        '<div style="width:60px;height:60px;border-radius:50%;background:#ffe4e6;color:#e11d48;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 14px;">🔒</div>' +
+        '<h2 style="margin:0 0 10px;font-size:20px;color:#0f172a;font-weight:800;">Nội dung chỉ dành cho Khóa ' + escHtml(requiredLevel) + '</h2>' +
+        '<p style="margin:0 0 18px;font-size:14.5px;color:#475569;line-height:1.55;">' +
+          'Tài khoản <strong>' + escHtml(studentName) + '</strong> (Lớp <strong>' + escHtml(classCode) + '</strong> – Khóa <strong>' + escHtml(studentLevel) + '</strong>) không có quyền truy cập học liệu riêng của Khóa <strong>' + escHtml(requiredLevel) + '</strong>.' +
+        '</p>' +
+        '<a href="' + PORTAL_HOME_URL + '" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:12px;background:#4338ca;color:#ffffff;font-weight:700;font-size:14.5px;text-decoration:none;box-shadow:0 8px 20px rgba(67,56,202,0.35);">' +
+          '⬅️ Quay về E-Learning Profile' +
+        '</a>' +
+      '</div>';
+    document.body.appendChild(ov);
+    try { document.documentElement.style.overflow = 'hidden'; } catch (_) {}
+  }
+
+  function mountClassSiteLockOverlay(studentName, classCode) {
+    if (!document.body || document.getElementById('vstep-level-lock-overlay')) return;
+    var ov = document.createElement('div');
+    ov.id = 'vstep-level-lock-overlay';
+    ov.setAttribute('style', [
+      'position:fixed',
+      'inset:0',
+      'z-index:2147483647',
+      'background:rgba(15,23,42,0.94)',
+      'backdrop-filter:blur(8px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:20px',
+      'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif'
+    ].join(';'));
+    ov.innerHTML = '' +
+      '<div style="max-width:480px;width:100%;background:#ffffff;border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.4);">' +
+        '<div style="width:60px;height:60px;border-radius:50%;background:#fef3c7;color:#d97706;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 14px;">🔒</div>' +
+        '<h2 style="margin:0 0 10px;font-size:20px;color:#0f172a;font-weight:800;">Chưa mở khóa cho Lớp ' + escHtml(classCode) + '</h2>' +
+        '<p style="margin:0 0 18px;font-size:14.5px;color:#475569;line-height:1.55;">' +
+          'Chào <strong>' + escHtml(studentName) + '</strong>! Trang học liệu này chưa được Miss Nguyệt mở khóa cho lớp <strong>' + escHtml(classCode) + '</strong>. Cô sẽ mở khi lớp học tới phần này nhé!' +
+        '</p>' +
+        '<a href="' + PORTAL_HOME_URL + '" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:12px;background:#4338ca;color:#ffffff;font-weight:700;font-size:14.5px;text-decoration:none;box-shadow:0 8px 20px rgba(67,56,202,0.35);">' +
+          '⬅️ Quay về E-Learning Profile' +
+        '</a>' +
+      '</div>';
+    document.body.appendChild(ov);
+    try { document.documentElement.style.overflow = 'hidden'; } catch (_) {}
+  }
+
+  function prefillLoginInputsFromSSO(sso) {
+    if (!sso || !sso.studentName) return;
+    var nameInputs = [
+      '#lock-student-name', '#vstep-input-name', '#student-name-input', '#modalStudentNameInput',
+      '#student-name', '#login-name', '#input-student-name', '#auth-name', '#user-name',
+      '#nameInput', '#studentName', '#inputName'
+    ];
+    var classInputs = [
+      '#lock-student-class', '#vstep-input-class', '#student-class-input', '#modalStudentClassInput',
+      '#student-class', '#login-class', '#input-student-class', '#auth-class', '#user-class',
+      '#classInput', '#studentClass', '#inputClass'
+    ];
+    for (var i = 0; i < nameInputs.length; i++) {
+      var el = document.querySelector(nameInputs[i]);
+      if (el && !el.value) {
+        el.value = sso.studentName;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    for (var j = 0; j < classInputs.length; j++) {
+      var cel = document.querySelector(classInputs[j]);
+      if (cel && !cel.value && sso.classCode) {
+        cel.value = sso.classCode;
+        cel.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+  }
+
+  function isValidPortalEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim().toLowerCase());
+  }
+
+  function hasSavedTeacherPortalSession() {
+    try {
+      var raw = localStorage.getItem('vstep_elearning_teacher_v1');
+      if (!raw) return false;
+      var parsed = JSON.parse(raw);
+      return !!(parsed && parsed.key === TEACHER_API_KEY);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function mountEmailLoginRequiredOverlay() {
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', mountEmailLoginRequiredOverlay, { once: true });
+      return;
+    }
+    if (document.getElementById('vstep-level-lock-overlay')) return;
+    var ov = document.createElement('div');
+    ov.id = 'vstep-level-lock-overlay';
+    ov.setAttribute('style', [
+      'position:fixed',
+      'inset:0',
+      'z-index:2147483647',
+      'background:rgba(15,23,42,0.95)',
+      'backdrop-filter:blur(10px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:20px',
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'
+    ].join(';'));
+    ov.innerHTML =
+      '<div style="max-width:480px;width:100%;background:#ffffff;border-radius:22px;padding:30px 26px;text-align:center;box-shadow:0 28px 70px rgba(0,0,0,0.45);border:1px solid #e2e8f0;">' +
+        '<div style="width:68px;height:68px;margin:0 auto 14px;border-radius:18px;background:#eef2ff;color:#4338ca;display:flex;align-items:center;justify-content:center;font-size:32px;">🔐</div>' +
+        '<h2 style="margin:0 0 10px;font-size:21px;font-weight:800;color:#0f172a;line-height:1.3;">Yêu cầu đăng nhập & gắn Email</h2>' +
+        '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#475569;">' +
+          'Để vào học trang <strong>' + escHtml(SITE_NAME) + '</strong>, học viên bắt buộc phải đăng nhập bằng <strong>Mã lớp + Mật khẩu lớp + Email cá nhân</strong> tại <strong>E-Learning Profile – English with Miss Nguyet</strong>.' +
+        '</p>' +
+        '<p style="margin:0 0 22px;font-size:13px;line-height:1.55;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;">' +
+          '⚠️ Tài khoản <strong>chưa gắn Email</strong> không được phép truy cập trực tiếp. Chỉ cần đăng nhập 1 lần tại E-Learning Profile để mở tự động toàn bộ bài học của lớp.' +
+        '</p>' +
+        '<a href="' + PORTAL_HOME_URL + '" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;padding:13px 22px;border-radius:13px;background:linear-gradient(135deg,#4338ca,#6366f1);color:#ffffff;font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 10px 24px rgba(67,56,202,0.35);">' +
+          '🔐 Đăng nhập & gắn Email ngay →' +
+        '</a>' +
+        '<div style="margin-top:16px;">' +
+          '<button type="button" id="vstep-teacher-quick-unlock" style="background:none;border:none;color:#64748b;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;">' +
+            '👩‍🏫 Dành cho Giáo viên (Miss Nguyệt)' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    try { document.documentElement.style.overflow = 'hidden'; } catch (_) {}
+
+    var tcBtn = document.getElementById('vstep-teacher-quick-unlock');
+    if (tcBtn) {
+      tcBtn.addEventListener('click', function () {
+        var key = window.prompt('Nhập mật khẩu Giáo viên (Miss Nguyệt):');
+        if (key && String(key).trim() === TEACHER_API_KEY) {
+          markTeacherSession(true);
+          try {
+            localStorage.setItem(PORTAL_SSO_KEY, JSON.stringify({
+              studentName: 'PTMN',
+              classCode: 'GV',
+              level: 'ALL',
+              email: '',
+              isTeacher: true,
+              updatedAt: Date.now()
+            }));
+          } catch (_) {}
+          ov.remove();
+          try { document.documentElement.style.overflow = ''; } catch (_) {}
+        } else if (key !== null) {
+          window.alert('Mật khẩu giáo viên chưa chính xác.');
+        }
+      });
+    }
+  }
+
+  function initPortalSSOAndGuards() {
+    mountPortalBackButton();
+
+    // Cho phép cô xem thử file nội bộ trên máy (localhost / file://) không bị chặn
+    if (location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+      return;
+    }
+
+    var sso = readPortalSSO();
+
+    // Giáo viên (Miss Nguyệt) được vào thẳng toàn bộ các trang web
+    if ((sso && sso.isTeacher) || hasSavedTeacherPortalSession() || isMarkedTeacherSession()) {
+      markTeacherSession(true);
+      return;
+    }
+
+    // BẮT BUỘC học viên phải đăng nhập & gắn Email hợp lệ qua E-Learning Profile
+    if (!sso || !sso.studentName || !sso.classCode || !sso.classPassword || !isValidPortalEmail(sso.email)) {
+      mountEmailLoginRequiredOverlay();
+      setTimeout(mountEmailLoginRequiredOverlay, 1200);
+      return;
+    }
+
+    if (sso.studentName && sso.classCode) {
+      var reqLevel = SITE_LEVEL_MAP[SITE_ID] || 'BOTH';
+      var stLevel = String(sso.level || '').toUpperCase();
+      if ((reqLevel === 'B1' || reqLevel === 'B2') && (stLevel === 'B1' || stLevel === 'B2') && reqLevel !== stLevel) {
+        mountLevelLockOverlay(reqLevel, stLevel, sso.studentName, sso.classCode);
+        return;
+      }
+
+      // Kiểm tra phân quyền mở từng trang web theo lớp (nếu Miss Nguyệt chưa mở trang này cho lớp)
+      var rawAllowed = String(sso.allowedSites == null ? 'ALL' : sso.allowedSites).trim();
+      if (rawAllowed && rawAllowed.toUpperCase() !== 'ALL') {
+        var allowedList = rawAllowed.toUpperCase() === 'NONE'
+          ? []
+          : rawAllowed.split(',').map(function (x) { return x.trim(); });
+        if (allowedList.indexOf(SITE_ID) === -1) {
+          mountClassSiteLockOverlay(sso.studentName, sso.classCode);
+          return;
+        }
+      }
+
+      // Lưu sẵn cache đăng nhập từ E-Learning Profile để tracker ghi nhận ngay lập tức
+      cachedLoginInput = { name: sso.studentName, classCode: sso.classCode };
+      safeStorageSet(sessionStorage, TAB_LOGIN_CACHE_KEY, JSON.stringify(cachedLoginInput));
+      prefillLoginInputsFromSSO(sso);
+      setTimeout(function () { prefillLoginInputsFromSSO(sso); }, 900);
+    }
+  }
+
+  // ==========================================================================
+  // 9. CHẾ ĐỘ GIÁM SÁT TRỰC TIẾP LIVE (SUPABASE REALTIME: PRESENCE + BROADCAST)
+  // ==========================================================================
+  var liveClient = null;
+  var liveChannel = null;
+  var liveConnected = false;
+  var liveInitStarted = false;
+  var liveSdkLoading = false;
+  var liveTeacherWatching = false;
+  var liveTabSwitchCount = 0;
+  var liveLastAwayAt = 0;
+  var liveLastTypingAt = 0;
+  var liveLastPresenceAt = 0;
+  var liveLastPresenceSig = '';
+  var liveLastWorkSig = '';
+  var liveLastBroadcastAt = 0;
+  var liveBroadcastTimer = null;
+  var liveTypingStopTimer = null;
+
+  function loadSupabaseSdk(cb) {
+    if (window.supabase && typeof window.supabase.createClient === 'function') {
+      cb(true);
+      return;
+    }
+    if (liveSdkLoading) return;
+    liveSdkLoading = true;
+    var idx = 0;
+    function tryNext() {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        liveSdkLoading = false;
+        cb(true);
+        return;
+      }
+      if (idx >= SUPABASE_CDN_URLS.length) {
+        liveSdkLoading = false;
+        cb(false);
+        return;
+      }
+      var s = document.createElement('script');
+      s.src = SUPABASE_CDN_URLS[idx++];
+      s.async = true;
+      s.onload = function () {
+        liveSdkLoading = false;
+        cb(!!(window.supabase && typeof window.supabase.createClient === 'function'));
+      };
+      s.onerror = function () {
+        try { s.remove(); } catch (_) {}
+        tryNext();
+      };
+      (document.head || document.documentElement).appendChild(s);
+    }
+    tryNext();
+  }
+
+  function isIgnoredWorkInput(el) {
+    if (!el || el.nodeType !== 1) return true;
+    if (el.closest && el.closest('#vsm-teacher-modal, #login-modal, #auth-modal, #welcome-modal, .lock-screen-overlay, .login-overlay, #vstep-level-lock-overlay')) {
+      return true;
+    }
+    var id = String(el.id || '').toLowerCase();
+    var nm = String(el.name || '').toLowerCase();
+    var cls = String(el.className || '').toLowerCase();
+    var type = String(el.type || '').toLowerCase();
+    if (type === 'password' || type === 'email' || type === 'search' || type === 'hidden') return true;
+    if (/teacher-feedback|backup|import|export|json|login|student-name|student-class|studentname|studentclass|class-pw|password|email|search|filter/.test(id + ' ' + nm)) {
+      return true;
+    }
+    if (/login|auth|search/.test(cls)) return true;
+    return false;
+  }
+
+  function getLiveFieldLabel(el, idx) {
+    var id = String(el.id || '');
+    var nm = String(el.name || '');
+    var combo = id + ' ' + nm;
+    if (/task1|letter/i.test(combo)) return 'TASK 1 (THƯ)';
+    if (/task2|essay/i.test(combo)) return 'TASK 2 (LUẬN)';
+    if (/dt-sent|dict/i.test(combo)) return 'NGHE CHÉP CHÍNH TẢ';
+    if (/sentence|sent/i.test(combo)) return 'LUYỆN VIẾT CÂU';
+
+    if (id) {
+      try {
+        var lbl = document.querySelector('label[for="' + id.replace(/"/g, '\\"') + '"]');
+        if (lbl && cleanText(lbl.textContent, 50)) return cleanText(lbl.textContent, 50);
+      } catch (_) {}
+    }
+    var aria = el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('data-label'));
+    if (aria && cleanText(aria, 50)) return cleanText(aria, 50);
+    var ph = el.getAttribute && el.getAttribute('placeholder');
+    if (ph && ph.length >= 3 && ph.length <= 48 && !/nhập|type here|write here/i.test(ph)) {
+      return cleanText(ph, 48);
+    }
+    return idx === 0 ? 'Bài viết đang làm' : ('Ô bài làm ' + (idx + 1));
+  }
+
+  function collectLiveWorkSnapshot() {
+    var fields = [];
+    var totalWords = 0;
+    var activeEl = document.activeElement;
+    var focusedPreview = '';
+    var fallbackPreview = '';
+
+    // 1. Textareas (Writing Task 1/2, Essays, Letters, Sentence Writing, Dictation sentences)
+    var textareas = document.querySelectorAll('textarea');
+    for (var i = 0; i < textareas.length; i++) {
+      var ta = textareas[i];
+      if (isIgnoredWorkInput(ta)) continue;
+      var raw = String(ta.value || '');
+      var trimmed = raw.trim();
+      var visible = isVisible(ta);
+      var focused = (activeEl === ta);
+      if (!visible && !trimmed) continue;
+      if (!trimmed && !focused) continue;
+      // Bỏ qua chuỗi JSON backup
+      if (trimmed.charAt(0) === '{' && trimmed.charAt(trimmed.length - 1) === '}') continue;
+
+      var wc = countWords(trimmed);
+      totalWords += wc;
+      var safeText = raw.length > 10000 ? (raw.slice(0, 10000) + '\n... [đã rút gọn hiển thị live]') : raw;
+      fields.push({
+        id: ta.id || ('ta_' + i),
+        label: getLiveFieldLabel(ta, fields.length),
+        text: safeText,
+        words: wc,
+        focused: focused
+      });
+
+      var tail = trimmed.length > 150 ? ('…' + trimmed.slice(-150)) : trimmed;
+      if (focused && tail) focusedPreview = tail;
+      else if (!fallbackPreview && tail) fallbackPreview = tail;
+    }
+
+    // 2. Contenteditable editors (nếu có)
+    var editables = document.querySelectorAll('[contenteditable="true"]');
+    for (var e = 0; e < editables.length; e++) {
+      var ed = editables[e];
+      if (isIgnoredWorkInput(ed) || !isVisible(ed)) continue;
+      var edRaw = String(ed.innerText || ed.textContent || '');
+      var edTrim = edRaw.trim();
+      var edFocused = (activeEl === ed);
+      if (!edTrim && !edFocused) continue;
+      var edWc = countWords(edTrim);
+      totalWords += edWc;
+      fields.push({
+        id: ed.id || ('ed_' + e),
+        label: getLiveFieldLabel(ed, fields.length),
+        text: edRaw.slice(0, 10000),
+        words: edWc,
+        focused: edFocused
+      });
+      var edTail = edTrim.length > 150 ? ('…' + edTrim.slice(-150)) : edTrim;
+      if (edFocused && edTail) focusedPreview = edTail;
+      else if (!fallbackPreview && edTail) fallbackPreview = edTail;
+    }
+
+    // 3. Dictation / Sentence / Blank text inputs
+    var workInputs = document.querySelectorAll(
+      '.dt-blank-input, .dictation-input, input[data-blank-index], .sentence-input, .writing-input, ' +
+      'input[type="text"][id*="sentence"], input[type="text"][id*="answer"], input[type="text"][id*="blank"], input[type="text"][id*="write"]'
+    );
+    var filledBlanks = [];
+    var totalVisibleBlanks = 0;
+    var blankFocused = false;
+    for (var b = 0; b < workInputs.length; b++) {
+      var inp = workInputs[b];
+      if (isIgnoredWorkInput(inp) || !isVisible(inp)) continue;
+      totalVisibleBlanks++;
+      var bv = String(inp.value || '').trim();
+      if (activeEl === inp) blankFocused = true;
+      if (bv) {
+        filledBlanks.push('#' + totalVisibleBlanks + ': ' + bv);
+        totalWords += countWords(bv);
+      }
+    }
+    if (filledBlanks.length > 0 || (blankFocused && totalVisibleBlanks > 0)) {
+      var blankText = filledBlanks.slice(0, 60).join('  |  ');
+      fields.push({
+        id: 'live_blanks',
+        label: 'Điền khuyết / Chép chính tả (' + filledBlanks.length + '/' + totalVisibleBlanks + ' ô)',
+        text: blankText,
+        words: countWords(blankText),
+        focused: blankFocused
+      });
+      if (!focusedPreview && blankText) {
+        fallbackPreview = blankText.slice(-150);
+      }
+    }
+
+    // 4. Quiz / Reading / Listening radio & option answers
+    var allRadios = document.querySelectorAll('input[type="radio"]');
+    var groupSeen = {};
+    var totalQuestions = 0;
+    var answeredCount = 0;
+    var answers = [];
+    for (var r = 0; r < allRadios.length; r++) {
+      var rad = allRadios[r];
+      if (isIgnoredWorkInput(rad)) continue;
+      var gName = rad.name || ('q_' + r);
+      if (!groupSeen[gName]) {
+        groupSeen[gName] = true;
+        totalQuestions++;
+      }
+      if (rad.checked) {
+        answeredCount++;
+        if (answers.length < 45) {
+          var shortName = gName.replace(/^(question[-_]?|q[-_]?)/i, 'Q');
+          answers.push(shortName + ': ' + cleanText(rad.value, 24));
+        }
+      }
+    }
+
+    // Nếu không dùng radio mà dùng nút chọn đáp án tùy chỉnh
+    if (totalQuestions === 0) {
+      var selectedOpts = document.querySelectorAll('.option-btn.selected, .choice-btn.selected, .answer-option.selected, .quiz-option.selected, [data-option-selected="true"]');
+      if (selectedOpts.length > 0) {
+        answeredCount = selectedOpts.length;
+        for (var so = 0; so < Math.min(selectedOpts.length, 30); so++) {
+          answers.push('#' + (so + 1) + ': ' + cleanText(selectedOpts[so].textContent, 30));
+        }
+      }
+    }
+
+    // 5. Speaking recording status
+    var audios = document.querySelectorAll('audio');
+    var recordedAudioCount = 0;
+    for (var a = 0; a < audios.length; a++) {
+      var src = audios[a].currentSrc || audios[a].src || '';
+      if (src.indexOf('blob:') === 0) recordedAudioCount++;
+    }
+    var speakingStatus = '';
+    var recActiveEl = document.querySelector('.recording, .is-recording, [data-recording="true"], .rec-indicator.active, .recording-dot');
+    if (recActiveEl && isVisible(recActiveEl)) {
+      speakingStatus = 'recording';
+    } else {
+      var btns = document.querySelectorAll('button');
+      for (var bt = 0; bt < btns.length; bt++) {
+        if (!isVisible(btns[bt])) continue;
+        var btxt = stripTones(btns[bt].textContent || '');
+        if (/dung ghi am|dang ghi am|stop recording|recording\.\.\./.test(btxt)) {
+          speakingStatus = 'recording';
+          break;
+        }
+      }
+    }
+    if (!speakingStatus && recordedAudioCount > 0) {
+      speakingStatus = 'recorded';
+    }
+
+    return {
+      fields: fields,
+      totalWords: totalWords,
+      preview: focusedPreview || fallbackPreview || '',
+      answeredCount: answeredCount,
+      totalQuestions: totalQuestions,
+      answers: answers,
+      speakingStatus: speakingStatus,
+      recordedAudioCount: recordedAudioCount
+    };
+  }
+
+  function buildLivePresencePayload(snapshot) {
+    var snap = snapshot || collectLiveWorkSnapshot();
+    var now = Date.now();
+    var currentContent = detectCurrentContent() ||
+      sessionState.customContent ||
+      (sessionState.contentHistory.length ? sessionState.contentHistory[sessionState.contentHistory.length - 1] : SITE_NAME);
+
+    return {
+      role: 'student',
+      sessionId: sessionState.sessionId,
+      studentName: sessionState.studentName,
+      classCode: sessionState.classCode || 'Chưa rõ',
+      siteId: SITE_ID,
+      siteName: SITE_NAME,
+      siteUrl: location.href,
+      skill: inferSiteSkill(),
+      content: cleanText(currentContent, 140),
+      result: cleanText(sessionState.result || detectCurrentResult() || '', 160),
+      startTime: sessionState.startTime || '',
+      durationSec: Math.max(0, Math.round(sessionState.durationSec || 0)),
+      device: getDeviceLabel(),
+      tabVisible: document.visibilityState === 'visible',
+      tabSwitchCount: liveTabSwitchCount,
+      lastAwayAt: liveLastAwayAt,
+      isTyping: (now - liveLastTypingAt) < 3500,
+      lastTypingAt: liveLastTypingAt,
+      totalWords: snap.totalWords,
+      answeredCount: snap.answeredCount,
+      totalQuestions: snap.totalQuestions,
+      speakingStatus: snap.speakingStatus,
+      recordedAudioCount: snap.recordedAudioCount,
+      preview: cleanText(snap.preview, 160),
+      updatedAt: now
+    };
+  }
+
+  function syncLivePresence(force) {
+    if (!liveConnected || !liveChannel || !sessionState || isMarkedTeacherSession()) return;
+    try {
+      var snap = collectLiveWorkSnapshot();
+      var payload = buildLivePresencePayload(snap);
+      var sig = [
+        payload.content, payload.result, payload.tabVisible ? '1' : '0',
+        payload.tabSwitchCount, payload.isTyping ? '1' : '0',
+        payload.totalWords, payload.answeredCount, payload.speakingStatus,
+        payload.recordedAudioCount, payload.preview.slice(0, 60)
+      ].join('|');
+
+      var now = Date.now();
+      if (!force && sig === liveLastPresenceSig && (now - liveLastPresenceAt) < 25000) {
+        return;
+      }
+      liveLastPresenceSig = sig;
+      liveLastPresenceAt = now;
+      liveChannel.track(payload);
+    } catch (_) {}
+  }
+
+  function broadcastLiveWorkSnapshot(force) {
+    if (!liveConnected || !liveChannel || !sessionState || isMarkedTeacherSession()) return;
+    if (!force && !liveTeacherWatching) return;
+    try {
+      var snap = collectLiveWorkSnapshot();
+      var meta = buildLivePresencePayload(snap);
+      var fullPayload = {
+        sessionId: meta.sessionId,
+        studentName: meta.studentName,
+        classCode: meta.classCode,
+        siteId: meta.siteId,
+        siteName: meta.siteName,
+        siteUrl: meta.siteUrl,
+        skill: meta.skill,
+        content: meta.content,
+        result: meta.result,
+        durationSec: meta.durationSec,
+        device: meta.device,
+        tabVisible: meta.tabVisible,
+        tabSwitchCount: meta.tabSwitchCount,
+        lastAwayAt: meta.lastAwayAt,
+        isTyping: meta.isTyping,
+        lastTypingAt: meta.lastTypingAt,
+        totalWords: snap.totalWords,
+        fields: snap.fields,
+        answeredCount: snap.answeredCount,
+        totalQuestions: snap.totalQuestions,
+        answers: snap.answers,
+        speakingStatus: snap.speakingStatus,
+        recordedAudioCount: snap.recordedAudioCount,
+        updatedAt: Date.now()
+      };
+
+      var sig = simpleHash(JSON.stringify({
+        c: fullPayload.content,
+        r: fullPayload.result,
+        tv: fullPayload.tabVisible,
+        ts: fullPayload.tabSwitchCount,
+        it: fullPayload.isTyping,
+        f: fullPayload.fields,
+        a: fullPayload.answers,
+        sp: fullPayload.speakingStatus,
+        ra: fullPayload.recordedAudioCount
+      }));
+
+      if (!force && sig === liveLastWorkSig) return;
+      liveLastWorkSig = sig;
+      liveLastBroadcastAt = Date.now();
+
+      liveChannel.send({
+        type: 'broadcast',
+        event: 'live_work_update',
+        payload: fullPayload
+      });
+    } catch (_) {}
+  }
+
+  function scheduleLiveWorkBroadcast(immediate) {
+    if (!liveConnected || !sessionState || isMarkedTeacherSession()) return;
+    if (!liveTeacherWatching) return;
+    var elapsed = Date.now() - liveLastBroadcastAt;
+    if (immediate || elapsed >= 550) {
+      if (liveBroadcastTimer) {
+        clearTimeout(liveBroadcastTimer);
+        liveBroadcastTimer = null;
+      }
+      broadcastLiveWorkSnapshot(false);
+    } else if (!liveBroadcastTimer) {
+      liveBroadcastTimer = setTimeout(function () {
+        liveBroadcastTimer = null;
+        broadcastLiveWorkSnapshot(false);
+      }, Math.max(120, 550 - elapsed));
+    }
+  }
+
+  function onLiveWorkInputEvent(e) {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    var target = e && e.target;
+    if (!target || isIgnoredWorkInput(target)) return;
+    var tag = String(target.tagName || '').toUpperCase();
+    var isWorkField = (tag === 'TEXTAREA' || target.isContentEditable || tag === 'INPUT');
+    if (!isWorkField) return;
+
+    liveLastTypingAt = Date.now();
+    if (liveTeacherWatching) {
+      scheduleLiveWorkBroadcast(false);
+    }
+    if (liveTypingStopTimer) clearTimeout(liveTypingStopTimer);
+    liveTypingStopTimer = setTimeout(function () {
+      liveTypingStopTimer = null;
+      syncLivePresence(false);
+      if (liveTeacherWatching) broadcastLiveWorkSnapshot(false);
+    }, 3600);
+  }
+
+  function onLiveWorkChangeEvent(e) {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    var target = e && e.target;
+    if (!target || isIgnoredWorkInput(target)) return;
+    if (liveTeacherWatching) {
+      scheduleLiveWorkBroadcast(true);
+    }
+    syncLivePresence(false);
+  }
+
+  function onLiveWorkClickEvent() {
+    if (!sessionState || isMarkedTeacherSession()) return;
+    if (liveTeacherWatching) {
+      scheduleLiveWorkBroadcast(false);
+    }
+  }
+
+  function refreshTeacherWatchingState() {
+    if (!liveChannel) {
+      liveTeacherWatching = false;
+      return;
+    }
+    try {
+      var st = liveChannel.presenceState() || {};
+      var watching = false;
+      var keys = Object.keys(st);
+      for (var i = 0; i < keys.length; i++) {
+        var metas = st[keys[i]] || [];
+        for (var j = 0; j < metas.length; j++) {
+          if (metas[j] && metas[j].role === 'teacher_watching') {
+            watching = true;
+            break;
+          }
+        }
+        if (watching) break;
+      }
+      var wasWatching = liveTeacherWatching;
+      liveTeacherWatching = watching;
+      if (watching && !wasWatching) {
+        // Giáo viên vừa mở tab LIVE -> gửi ngay bản đầy đủ bài đang làm
+        broadcastLiveWorkSnapshot(true);
+      }
+    } catch (_) {}
+  }
+
+  function ensureLiveRealtimeStarted() {
+    if (liveInitStarted || !sessionState || isMarkedTeacherSession()) return;
+    if (!sessionState.studentName || isTeacherAccount(sessionState.studentName, sessionState.classCode)) return;
+    if (!SUPABASE_URL || !SUPABASE_KEY) return;
+
+    liveInitStarted = true;
+    loadSupabaseSdk(function (ok) {
+      if (!ok || !sessionState || isMarkedTeacherSession()) {
+        liveInitStarted = false;
+        return;
+      }
+      try {
+        liveClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          realtime: { params: { eventsPerSecond: 10 } }
+        });
+
+        liveChannel = liveClient.channel(LIVE_CHANNEL_NAME, {
+          config: {
+            presence: { key: sessionState.sessionId },
+            broadcast: { self: false }
+          }
+        });
+
+        liveChannel
+          .on('presence', { event: 'sync' }, function () {
+            refreshTeacherWatchingState();
+          })
+          .on('presence', { event: 'join' }, function () {
+            refreshTeacherWatchingState();
+          })
+          .on('presence', { event: 'leave' }, function () {
+            refreshTeacherWatchingState();
+          })
+          .on('broadcast', { event: 'live_request_snapshot' }, function (msg) {
+            var p = (msg && msg.payload) || {};
+            if (!p.targetSessionId || p.targetSessionId === '*' || p.targetSessionId === sessionState.sessionId) {
+              liveTeacherWatching = true;
+              syncLivePresence(true);
+              broadcastLiveWorkSnapshot(true);
+            }
+          })
+          .subscribe(function (status) {
+            if (status === 'SUBSCRIBED') {
+              liveConnected = true;
+              syncLivePresence(true);
+              refreshTeacherWatchingState();
+            } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
+              liveConnected = false;
+            }
+          });
+      } catch (_) {
+        liveInitStarted = false;
+      }
+    });
+  }
+
+  function teardownLiveRealtime() {
+    try {
+      if (liveChannel) {
+        liveChannel.untrack();
+        if (liveClient) liveClient.removeChannel(liveChannel);
+      }
+    } catch (_) {}
+    liveConnected = false;
+    liveChannel = null;
   }
 
   window.VstepAccessTracker = {
